@@ -2,116 +2,163 @@
 ‎<html lang="es">
 ‎<head>
 ‎    <meta charset="UTF-8">
-‎    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-‎    <title>Zeta Battle</title>
-‎    <!-- Google Fonts -->
-‎    <link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;700&family=Rajdhani:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-‎    
+‎    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+‎    <title>Zeta Battle - 3D</title>
 ‎    <style>
-‎        body {
-‎            font-family: 'Rajdhani', sans-serif;
-‎            background: #090a0f;
-‎            color: #fff;
-‎            user-select: none;
-‎            touch-action: manipulation;
-‎            overflow-x: hidden;
+‎        * {
+‎            box-sizing: border-box;
 ‎            margin: 0;
 ‎            padding: 0;
+‎            user-select: none;
+‎            -webkit-user-select: none;
 ‎        }
-‎        .font-teko {
-‎            font-family: 'Teko', sans-serif;
+‎        body, html {
+‎            width: 100%;
+‎            height: 100%;
+‎            overflow: hidden;
+‎            background-color: #0b1320;
+‎            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+‎            touch-action: none;
 ‎        }
-‎        .bg-cyber {
-‎            background: linear-gradient(135deg, #0d0f17 0%, #171b26 50%, #0d0f17 100%);
-‎        }
-‎        .card-glow-gold {
-‎            box-shadow: 0 0 15px rgba(234, 179, 8, 0.25);
-‎            border: 1px solid rgba(234, 179, 8, 0.4);
-‎        }
-‎
-‎        /* ESTILOS DE LA PANTALLA DE CARGA (SPLASH SCREEN) */
-‎        #splash-screen {
-‎            position: fixed;
-‎            top: 0;
-‎            left: 0;
+‎        #game-container {
+‎            position: relative;
 ‎            width: 100vw;
 ‎            height: 100vh;
-‎            background: #090a0f;
-‎            display: flex;
-‎            flex-direction: column;
-‎            justify-content: center;
-‎            align-items: center;
-‎            z-index: 99999;
-‎            transition: opacity 0.5s ease;
 ‎        }
-‎        #splash-bar {
-‎            width: 0%;
+‎        canvas {
+‎            display: block;
+‎            width: 100%;
 ‎            height: 100%;
-‎            background: linear-gradient(90deg, #ff9900, #ff5500);
-‎            transition: width 0.3s ease;
 ‎        }
-‎    </style>
-‎</head>
-‎<body class="bg-cyber">
-‎
-‎    <!-- PANTALLA DE CARGA INICIAL -->
-‎    <div id="splash-screen">
-‎        <h1 style="font-size: 38px; color: #ff9900; letter-spacing: 3px; font-weight: 900; margin: 0; font-family: 'Teko', sans-serif;">ZETA BATTLE</h1>
-‎        <p id="splash-subtext" style="color: #8a8d9b; font-size: 13px; margin: 10px 0 25px 0;">Cargando servidores...</p>
-‎        
-‎        <div style="width: 220px; height: 8px; background: #1a1c29; border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1);">
-‎            <div id="splash-bar"></div>
-‎        </div>
-‎        
-‎        <span id="splash-percentage" style="font-size: 12px; color: #ff9900; font-weight: bold; margin-top: 8px;">0%</span>
-‎    </div>
-‎
-‎    <!-- CONTENIDO PRINCIPAL DE TU APLICACIÓN -->
-‎    <div style="padding: 20px; max-width: 500px; margin: 0 auto;">
-‎        <h2 style="color: #ff9900; text-align: center;">Zeta Battle - Panel Principal</h2>
-‎        <p style="text-align: center; color: #aaa;">¡Bienvenido a la plataforma de batallas!</p>
-‎        
-‎        <!-- Ejemplo de Botón de Juego -->
-‎        <div style="margin-top: 40px; text-align: center;">
-‎            <button id="btn-iniciar-juego" style="background: linear-gradient(135deg, #ff9900, #ff5500); color: white; border: none; padding: 15px 30px; font-size: 18px; font-weight: bold; border-radius: 8px; cursor: pointer; width: 100%;">
-‎                ► CREAR Y DESCONTAR ENTRADA
-‎            </button>
-‎        </div>
-‎    </div>
-‎
-‎    <!-- SCRIPT DE LA PANTALLA DE CARGA Y ACCIONES -->
-‎    <script>
-‎        window.addEventListener('DOMContentLoaded', function() {
-‎            let progress = 0;
-‎            const bar = document.getElementById('splash-bar');
-‎            const percentText = document.getElementById('splash-percentage');
-‎            const subtext = document.getElementById('splash-subtext');
-‎            const splash = document.getElementById('splash-screen');
-‎
-‎            const subtextMessages = [
-‎                "Conectando a Render...",
-‎                "Verificando salas activas...",
-‎                "Sincronizando saldo...",
-‎                "¡Todo listo para la batalla!"
-‎            ];
-‎
-‎            const interval = setInterval(() => {
-‎                progress += Math.floor(Math.random() * 15) + 10;
-‎                if (progress > 100) progress = 100;
-‎
-‎                if (bar) bar.style.width = progress + '%';
-‎                if (percentText) percentText.textContent = progress + '%';
-‎                
-‎                if (progress > 30 && progress < 70) subtext.textContent = subtextMessages[1];
-‎                if (progress >= 70 && progress < 95) subtext.textContent = subtextMessages[2];
-‎                if (progress >= 95) subtext.textContent = subtextMessages[3];
-‎
-‎                if (progress >= 100) {
-‎                    clearInterval(interval);
-‎                    setTimeout(() => {
-‎                        splash.style.opacity = '0';
-‎                        setTimeout(() => splash.remove(), 500);
-‎                    }, 300);
-‎                }
-‎            }, 180);
-‎        });
+‎        /* Retícula central */
+‎        #crosshair {
+‎            position: absolute;
+‎            top: 50%;
+‎            left: 50%;
+‎            width: 28px;
+‎            height: 28px;
+‎            transform: translate(-50%, -50%);
+‎            border: 2px solid rgba(255, 255, 255, 0.9);
+‎            border-radius: 50%;
+‎            pointer-events: none;
+‎            z-index: 6;
+‎            display: none;
+‎            box-shadow: 0 0 8px rgba(255, 59, 48, 0.75);
+‎        }
+‎        #crosshair::before, #crosshair::after {
+‎            content: '';
+‎            position: absolute;
+‎            background: rgba(255, 255, 255, 0.9);
+‎        }
+‎        #crosshair::before {
+‎            width: 2px;
+‎            height: 8px;
+‎            top: -10px;
+‎            left: 50%;
+‎            transform: translateX(-50%);
+‎            box-shadow: 0 36px 0 rgba(255, 255, 255, 0.9);
+‎        }
+‎        #crosshair::after {
+‎            width: 5px;
+‎            height: 5px;
+‎            background: #ff3b30;
+‎            border-radius: 50%;
+‎            top: 50%;
+‎            left: 50%;
+‎            transform: translate(-50%, -50%);
+‎        }
+‎        /* HUD Superior */
+‎        #hud-top {
+‎            position: absolute;
+‎            top: 12px;
+‎            left: 12px;
+‎            right: 12px;
+‎            display: flex;
+‎            justify-content: space-between;
+‎            align-items: center;
+‎            pointer-events: none;
+‎            z-index: 5;
+‎        }
+‎        .player-card {
+‎            background: linear-gradient(135deg, rgba(15, 23, 42, 0.82), rgba(2, 6, 23, 0.72));
+‎            border: 1px solid rgba(250, 204, 21, 0.65);
+‎            border-radius: 10px;
+‎            padding: 7px 13px;
+‎            color: #facc15;
+‎            font-weight: 700;
+‎            font-size: 13px;
+‎            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+‎        }
+‎        /* Barra de vida */
+‎        #hud-hp {
+‎            position: absolute;
+‎            bottom: 22px;
+‎            left: 50%;
+‎            transform: translateX(-50%);
+‎            width: 175px;
+‎            background: rgba(15, 23, 42, 0.8);
+‎            border: 1px solid rgba(255, 255, 255, 0.25);
+‎            border-radius: 10px;
+‎            padding: 6px 10px;
+‎            color: #fff;
+‎            font-size: 11px;
+‎            font-weight: 700;
+‎            text-align: center;
+‎            pointer-events: none;
+‎            z-index: 5;
+‎        }
+‎        .hp-track {
+‎            width: 100%;
+‎            height: 8px;
+‎            background: #1e293b;
+‎            border-radius: 5px;
+‎            overflow: hidden;
+‎            margin-top: 4px;
+‎        }
+‎        .hp-bar {
+‎            width: 100%;
+‎            height: 100%;
+‎            background: linear-gradient(90deg, #16a34a, #4ade80);
+‎        }
+‎        /* Capa de controles */
+‎        .controls-layer {
+‎            position: absolute;
+‎            inset: 0;
+‎            pointer-events: none;
+‎            z-index: 5;
+‎        }
+‎        #aim-zone {
+‎            position: absolute;
+‎            top: 0;
+‎            right: 0;
+‎            width: 56%;
+‎            height: 100%;
+‎            pointer-events: auto;
+‎            touch-action: none;
+‎            z-index: 4;
+‎        }
+‎        .touch-btn {
+‎            position: absolute;
+‎            background: rgba(15, 23, 42, 0.55);
+‎            border: 2px solid rgba(255, 255, 255, 0.65);
+‎            border-radius: 50%;
+‎            width: 52px;
+‎            height: 52px;
+‎            display: flex;
+‎            align-items: center;
+‎            justify-content: center;
+‎            color: white;
+‎            font-size: 20px;
+‎            pointer-events: auto;
+‎            touch-action: none;
+‎            z-index: 6;
+‎            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+‎        }
+‎        .touch-btn:active, .touch-btn.active {
+‎            transform: scale(0.92);
+‎            background: rgba(250, 204, 21, 0.38);
+‎            border-color: #facc15;
+‎        }
+‎        #btn-disparo {
+‎            bottom: 34px;
+‎            right: 24px;
