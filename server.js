@@ -1,5 +1,6 @@
 const express = require("express");
 const http = require("http");
+const path = require("path");
 const cors = require("cors");
 const { Server } = require("socket.io");
 const crypto = require("crypto");
@@ -7,6 +8,7 @@ const crypto = require("crypto");
 const app = express();
 app.use(cors());
 app.use(express.json());
+app.use(express.static(__dirname));
 
 const server = http.createServer(app);
 const io = new Server(server, {
@@ -54,6 +56,10 @@ function getOrCreateUser(userId, nick = "Jugador") {
   }
   return users.get(userId);
 }
+
+app.get("/", (_req, res) => {
+  res.sendFile(path.join(__dirname, "index.html"));
+});
 
 app.get("/health", (_req, res) => {
   res.json({ ok: true, service: "juego-servidor-1", rooms: rooms.size });
