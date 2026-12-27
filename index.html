@@ -5,13 +5,6 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
   <title>Arena 3D</title>
   <script src="https://cdn.socket.io/4.8.0/socket.io.min.js"></script>
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
-      }
-    }
-  </script>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -27,6 +20,7 @@
       color: #93c5fd;
       font-size: 12px;
       padding: 6px 10px;
+      word-break: break-word;
     }
     .bar {
       display: flex;
@@ -52,6 +46,9 @@
       border: 2px solid #334155;
       background: #0f172a;
       position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
     button, input {
       padding: 8px 10px;
@@ -75,6 +72,20 @@
   </style>
 </head>
 <body>
+  <script>
+    function setStatusMsg(msg) {
+      const st = document.getElementById("status");
+      if (st) st.textContent = msg;
+    }
+    window.addEventListener("error", (e) => {
+      setStatusMsg("Error JS: " + (e.message || "error en script"));
+    });
+    window.addEventListener("unhandledrejection", (e) => {
+      const reason = e.reason?.message || String(e.reason || "promesa rechazada");
+      setStatusMsg("Error módulo: " + reason);
+    });
+  </script>
+
   <div id="status" class="status">Conectando con juego-servidor-1...</div>
 
   <div class="bar">
@@ -94,7 +105,7 @@
     <button onclick="requestRecharge()">+100💎</button>
   </div>
 
-  <div id="stage"></div>
+  <div id="stage">Cargando motor 3D...</div>
 
   <div class="pad">
     <div></div>
@@ -109,13 +120,13 @@
   </div>
 
   <script type="module">
-    import * as THREE from "three";
-
     const SERVER_URL = "https://juego-servidor-1.onrender.com";
+    const stage = document.getElementById("stage");
+
     const socket = io(SERVER_URL, {
       transports: ["websocket", "polling"],
       reconnection: true,
-      reconnectionAttempts: 10
+      reconnectionAttempts: 15
     });
 
     const userId = localStorage.getItem("arena_uid") || ("u_" + Math.random().toString(36).slice(2, 8));
@@ -126,174 +137,6 @@
     let currentVision = "BR";
     let profile = { balanceUsd: 0, diamonds: 0 };
 
-    const stage = document.getElementById("stage");
-    const statusEl = document.getElementById("status");
-
-    // Escena Three.js
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0f172a);
-    scene.fog = new THREE.FogExp2(0x0f172a, 0.014);
-
-    const camera = new THREE.PerspectiveCamera(55, stage.clientWidth / stage.clientHeight, 0.1, 200);
-    camera.position.set(0, 16, 20);
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(stage.clientWidth, stage.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.shadowMap.enabled = true;
-    stage.appendChild(renderer.domElement);
-
-    // Luces
-    const ambient = new THREE.AmbientLight(0xffffff, 0.65);
-    scene.add(ambient);
-    const dirLight = new THREE.DirectionalLight(0xfff4d6, 1.3);
-    dirLight.position.set(14, 24, 12);
-    dirLight.castShadow = true;
-    scene.add(dirLight);
-
-    // Mapa / suelo táctico
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(42, 30),
-      new THREE.MeshStandardMaterial({ color: 0x243447, roughness: 0.85 })
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    scene.add(floor);
-
-    const grid = new THREE.GridHelper(42, 21, 0x38bdf8, 0x1e293b);
-    grid.position.y = 0.02;
-    scene.add(grid);
-
-    // Anillo de zona BR
-    const zoneRing = new THREE.Mesh(
-      new THREE.RingGeometry(11.6, 12, 64),
-      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
-    );
-    zoneRing.rotation.x = -Math.PI / 2;
-    zoneRing.position.y = 0.05;
-    scene.add(zoneRing);
-
-    // Coberturas 3D
-    const coverGeo = new THREE.BoxGeometry(2.6, 2.2, 1.4);
-    const coverMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 });
-    [[-6, 1.1, -3], [6, 1.1, 3], [0, 1.1, -6], [0, 1.1, 6]].forEach(([x, y, z]) => {
-      const box = new THREE.Mesh(coverGeo, coverMat);
-      box.position.set(x, y, z);
-      box.castShadow = true;
-      box.receiveShadow = true;
-      scene.add(box);
-    });
-
-    const playerMeshes = new Map();
-
-    function createSoldierMesh(team, isMe) {
-      const group = new THREE.Group();
-      const bodyColor = team === "A" ? 0x16a34a : 0xdc2626;
-
-      // Piernas
-      const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
-      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.9, 0.35), legMat);
-      legL.position.set(-0.22, 0.45, 0);
-      const legR = legL.clone();
-      legR.position.x = 0.22;
-      group.add(legL, legR);
-
-      // Torso (chaleco)
-      const torso = new THREE.Mesh(
-        new THREE.BoxGeometry(0.95, 1.15, 0.55),
-        new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.5 })
-      );
-      torso.position.y = 1.45;
-      torso.castShadow = true;
-      group.add(torso);
-
-      // Cabeza + casco
-      const head = new THREE.Mesh(
-        new THREE.SphereGeometry(0.34, 16, 16),
-        new THREE.MeshStandardMaterial({ color: 0xf1c27d })
-      );
-      head.position.y = 2.32;
-      const helmet = new THREE.Mesh(
-        new THREE.SphereGeometry(0.37, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.6),
-        new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.35, roughness: 0.4 })
-      );
-      helmet.position.y = 2.36;
-      group.add(head, helmet);
-
-      // Rifle
-      const gun = new THREE.Mesh(
-        new THREE.BoxGeometry(0.16, 0.2, 1.15),
-        new THREE.MeshStandardMaterial({ color: 0x090d16, metalness: 0.7, roughness: 0.3 })
-      );
-      gun.position.set(0.42, 1.55, 0.55);
-      group.add(gun);
-
-      // Aro indicador si eres tú
-      if (isMe) {
-        const ring = new THREE.Mesh(
-          new THREE.RingGeometry(0.85, 1.05, 32),
-          new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
-        );
-        ring.rotation.x = -Math.PI / 2;
-        ring.position.y = 0.08;
-        group.add(ring);
-      }
-
-      return group;
-    }
-
-    function mapCoords(x, y) {
-      const wx = ((Number(x) || 400) / 800 - 0.5) * 36;
-      const wz = ((Number(y) || 260) / 520 - 0.5) * 24;
-      return { wx, wz };
-    }
-
-    function spawnTracer(fromPos, toPos) {
-      const points = [
-        new THREE.Vector3(fromPos.x, 1.6, fromPos.z),
-        new THREE.Vector3(toPos.x, 1.6, toPos.z)
-      ];
-      const line = new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints(points),
-        new THREE.LineBasicMaterial({ color: 0xfde047 })
-      );
-      scene.add(line);
-      setTimeout(() => scene.remove(line), 140);
-    }
-
-    function syncScene() {
-      const ids = Object.keys(players);
-      for (const [id, mesh] of playerMeshes.entries()) {
-        if (!players[id]) {
-          scene.remove(mesh);
-          playerMeshes.delete(id);
-        }
-      }
-
-      let myWorld = null;
-      for (const id of ids) {
-        const p = players[id];
-        const isMe = id === userId;
-        let mesh = playerMeshes.get(id);
-        if (!mesh) {
-          mesh = createSoldierMesh(p.team, isMe);
-          scene.add(mesh);
-          playerMeshes.set(id, mesh);
-        }
-        const { wx, wz } = mapCoords(p.x, p.y);
-        mesh.position.set(wx, p.alive ? 0 : -0.6, wz);
-        mesh.rotation.z = p.alive ? 0 : Math.PI / 2.2;
-        if (isMe) myWorld = { wx, wz };
-      }
-
-      if (myWorld) {
-        camera.position.lerp(new THREE.Vector3(myWorld.wx, 12.5, myWorld.wz + 14.5), 0.12);
-        camera.lookAt(myWorld.wx, 1.2, myWorld.wz);
-      } else {
-        camera.lookAt(0, 0, 0);
-      }
-    }
-
     function updateHud() {
       const roomLabel = currentRoom ? `${currentRoom.id} (${currentRoom.mode})` : "-";
       document.getElementById("hud").textContent =
@@ -301,10 +144,13 @@
     }
 
     socket.on("connect", () => {
-      statusEl.textContent = "Conectado a juego-servidor-1 (3D activo)";
+      setStatusMsg("Conectado a juego-servidor-1");
       socket.emit("auth", { userId, nick: "Player" });
     });
-    socket.on("disconnect", () => { statusEl.textContent = "Reconectando..."; });
+    socket.on("connect_error", () => {
+      setStatusMsg("Esperando servidor (puede tardar ~50s en plan Free)...");
+    });
+    socket.on("disconnect", () => setStatusMsg("Reconectando..."));
     socket.on("profile", (u) => { profile = u; updateHud(); });
     socket.on("room_state", (r) => {
       currentRoom = r;
@@ -314,7 +160,7 @@
       syncScene();
     });
     socket.on("match_start", (info) => {
-      statusEl.textContent = `¡Partida iniciada! Modo ${info.mode} · Visión ${info.vision}`;
+      setStatusMsg(`¡Partida iniciada! Modo ${info.mode} · Visión ${info.vision}`);
     });
     socket.on("players_sync", (p) => { players = p || {}; syncScene(); });
     socket.on("match_end", (res) => {
@@ -332,30 +178,6 @@
     window.move = (dx, dy) => {
       if (!currentRoom) return alert("Crea o entra a una sala primero");
       socket.emit("move", { roomId: currentRoom.id, dx, dy });
-    };
-    window.shootNearest = () => {
-      if (!currentRoom) return alert("Crea o entra a una sala primero");
-      const me = players[userId];
-      const target = Object.values(players).find((p) => p.id !== userId && p.alive);
-      if (!target) return alert("No hay objetivos vivos");
-      if (me) spawnTracer(mapCoords(me.x, me.y), mapCoords(target.x, target.y));
-      socket.emit("shoot", { roomId: currentRoom.id, targetId: target.id });
-    };
-    window.setVision = (mode) => {
-      currentVision = mode;
-      if (mode === "DECRA") {
-        scene.background.setHex(0x1e1028);
-        scene.fog.color.setHex(0x1e1028);
-        dirLight.color.setHex(0xf472b6);
-      } else if (mode === "TACTICAL") {
-        scene.background.setHex(0x0b1d18);
-        scene.fog.color.setHex(0x0b1d18);
-        dirLight.color.setHex(0x4ade80);
-      } else {
-        scene.background.setHex(0x0f172a);
-        scene.fog.color.setHex(0x0f172a);
-        dirLight.color.setHex(0xfff4d6);
-      }
     };
     window.buyItem = async (category, itemId) => {
       const res = await fetch(`${SERVER_URL}/shop/buy`, {
@@ -389,17 +211,224 @@
       alert(`Diamantes acreditados: ${confirmed.diamonds}`);
     };
 
-    window.addEventListener("resize", () => {
-      camera.aspect = stage.clientWidth / stage.clientHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(stage.clientWidth, stage.clientHeight);
-    });
+    let THREE = null;
+    let scene, camera, renderer, dirLight;
+    const playerMeshes = new Map();
+    let syncScene = () => {};
 
-    function animate() {
-      requestAnimationFrame(animate);
-      renderer.render(scene, camera);
+    async function loadThree() {
+      const urls = [
+        "https://unpkg.com/three@0.169.0/build/three.module.js",
+        "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
+      ];
+      for (const url of urls) {
+        try {
+          return await import(url);
+        } catch (_) {}
+      }
+      throw new Error("No se pudo cargar Three.js desde CDN");
     }
-    animate();
+
+    function mapCoords(x, y) {
+      return {
+        wx: ((Number(x) || 400) / 800 - 0.5) * 36,
+        wz: ((Number(y) || 260) / 520 - 0.5) * 24
+      };
+    }
+
+    function createSoldierMesh(team, isMe) {
+      const group = new THREE.Group();
+      const bodyColor = team === "A" ? 0x16a34a : 0xdc2626;
+
+      const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.9, 0.35), legMat);
+      legL.position.set(-0.22, 0.45, 0);
+      const legR = legL.clone();
+      legR.position.x = 0.22;
+      group.add(legL, legR);
+
+      const torso = new THREE.Mesh(
+        new THREE.BoxGeometry(0.95, 1.15, 0.55),
+        new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.5 })
+      );
+      torso.position.y = 1.45;
+      torso.castShadow = true;
+      group.add(torso);
+
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.34, 16, 16),
+        new THREE.MeshStandardMaterial({ color: 0xf1c27d })
+      );
+      head.position.y = 2.32;
+      const helmet = new THREE.Mesh(
+        new THREE.SphereGeometry(0.37, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.6),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.35, roughness: 0.4 })
+      );
+      helmet.position.y = 2.36;
+      group.add(head, helmet);
+
+      const gun = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, 0.2, 1.15),
+        new THREE.MeshStandardMaterial({ color: 0x090d16, metalness: 0.7, roughness: 0.3 })
+      );
+      gun.position.set(0.42, 1.55, 0.55);
+      group.add(gun);
+
+      if (isMe) {
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.85, 1.05, 32),
+          new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.08;
+        group.add(ring);
+      }
+      return group;
+    }
+
+    function spawnTracer(fromPos, toPos) {
+      if (!THREE || !scene) return;
+      const points = [
+        new THREE.Vector3(fromPos.wx, 1.6, fromPos.wz),
+        new THREE.Vector3(toPos.wx, 1.6, toPos.wz)
+      ];
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(points),
+        new THREE.LineBasicMaterial({ color: 0xfde047 })
+      );
+      scene.add(line);
+      setTimeout(() => scene.remove(line), 140);
+    }
+
+    window.shootNearest = () => {
+      if (!currentRoom) return alert("Crea o entra a una sala primero");
+      const me = players[userId];
+      const target = Object.values(players).find((p) => p.id !== userId && p.alive);
+      if (!target) return alert("No hay objetivos vivos");
+      if (me) spawnTracer(mapCoords(me.x, me.y), mapCoords(target.x, target.y));
+      socket.emit("shoot", { roomId: currentRoom.id, targetId: target.id });
+    };
+
+    window.setVision = (mode) => {
+      currentVision = mode;
+      if (!scene || !dirLight) return;
+      if (mode === "DECRA") {
+        scene.background.setHex(0x1e1028);
+        scene.fog.color.setHex(0x1e1028);
+        dirLight.color.setHex(0xf472b6);
+      } else if (mode === "TACTICAL") {
+        scene.background.setHex(0x0b1d18);
+        scene.fog.color.setHex(0x0b1d18);
+        dirLight.color.setHex(0x4ade80);
+      } else {
+        scene.background.setHex(0x0f172a);
+        scene.fog.color.setHex(0x0f172a);
+        dirLight.color.setHex(0xfff4d6);
+      }
+    };
+
+    try {
+      THREE = await loadThree();
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0f172a);
+      scene.fog = new THREE.FogExp2(0x0f172a, 0.014);
+
+      const w = stage.clientWidth || 640;
+      const h = stage.clientHeight || 400;
+      camera = new THREE.PerspectiveCamera(55, w / h, 0.1, 200);
+      camera.position.set(0, 16, 20);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      stage.innerHTML = "";
+      stage.appendChild(renderer.domElement);
+
+      scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+      dirLight = new THREE.DirectionalLight(0xfff4d6, 1.3);
+      dirLight.position.set(14, 24, 12);
+      dirLight.castShadow = true;
+      scene.add(dirLight);
+
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(42, 30),
+        new THREE.MeshStandardMaterial({ color: 0x243447, roughness: 0.85 })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.receiveShadow = true;
+      scene.add(floor);
+
+      const grid = new THREE.GridHelper(42, 21, 0x38bdf8, 0x1e293b);
+      grid.position.y = 0.02;
+      scene.add(grid);
+
+      const zoneRing = new THREE.Mesh(
+        new THREE.RingGeometry(11.6, 12, 64),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+      );
+      zoneRing.rotation.x = -Math.PI / 2;
+      zoneRing.position.y = 0.05;
+      scene.add(zoneRing);
+
+      const coverGeo = new THREE.BoxGeometry(2.6, 2.2, 1.4);
+      const coverMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 });
+      [[-6, 1.1, -3], [6, 1.1, 3], [0, 1.1, -6], [0, 1.1, 6]].forEach(([x, y, z]) => {
+        const box = new THREE.Mesh(coverGeo, coverMat);
+        box.position.set(x, y, z);
+        box.castShadow = true;
+        box.receiveShadow = true;
+        scene.add(box);
+      });
+
+      syncScene = () => {
+        const ids = Object.keys(players);
+        for (const [id, mesh] of playerMeshes.entries()) {
+          if (!players[id]) {
+            scene.remove(mesh);
+            playerMeshes.delete(id);
+          }
+        }
+        let myWorld = null;
+        for (const id of ids) {
+          const p = players[id];
+          const isMe = id === userId;
+          let mesh = playerMeshes.get(id);
+          if (!mesh) {
+            mesh = createSoldierMesh(p.team, isMe);
+            scene.add(mesh);
+            playerMeshes.set(id, mesh);
+          }
+          const { wx, wz } = mapCoords(p.x, p.y);
+          mesh.position.set(wx, p.alive ? 0 : -0.6, wz);
+          mesh.rotation.z = p.alive ? 0 : Math.PI / 2.2;
+          if (isMe) myWorld = { wx, wz };
+        }
+        if (myWorld) {
+          camera.position.lerp(new THREE.Vector3(myWorld.wx, 12.5, myWorld.wz + 14.5), 0.12);
+          camera.lookAt(myWorld.wx, 1.2, myWorld.wz);
+        } else {
+          camera.lookAt(0, 0, 0);
+        }
+      };
+
+      window.addEventListener("resize", () => {
+        const nw = stage.clientWidth || 640;
+        const nh = stage.clientHeight || 400;
+        camera.aspect = nw / nh;
+        camera.updateProjectionMatrix();
+        renderer.setSize(nw, nh);
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        renderer.render(scene, camera);
+      }
+      animate();
+    } catch (err) {
+      stage.textContent = "WebGL / 3D no disponible en este navegador: " + err.message;
+      setStatusMsg("Aviso: " + err.message);
+    }
   </script>
 </body>
 </html>
