@@ -3,22 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-  <title>Arena App</title>
+  <title>Arena 3D</title>
   <script src="https://cdn.socket.io/4.8.0/socket.io.min.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
+      }
+    }
+  </script>
   <style>
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      background: #0b0f17;
+      background: #070b12;
       color: #f8fafc;
       font-family: system-ui, -apple-system, sans-serif;
       text-align: center;
-      padding-bottom: 20px;
+      padding-bottom: 18px;
     }
     .status {
-      background: #172033;
+      background: #111827;
       color: #93c5fd;
-      font-size: 13px;
+      font-size: 12px;
       padding: 6px 10px;
     }
     .bar {
@@ -27,57 +34,54 @@
       gap: 6px;
       justify-content: center;
       align-items: center;
-      padding: 8px;
+      padding: 6px;
     }
     #hud {
       width: 100%;
       font-weight: 700;
       color: #4ade80;
+      font-size: 14px;
     }
-    canvas {
-      background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
-      border: 2px solid #334155;
-      border-radius: 10px;
+    #stage {
       width: 96vw;
-      max-width: 800px;
-      height: auto;
-      aspect-ratio: 800 / 520;
-      display: block;
-      margin: 6px auto;
-      touch-action: none;
+      max-width: 820px;
+      aspect-ratio: 16 / 10;
+      margin: 4px auto;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #334155;
+      background: #0f172a;
+      position: relative;
     }
     button, input {
-      padding: 9px 11px;
+      padding: 8px 10px;
       border-radius: 8px;
       border: 1px solid #334155;
       background: #1e293b;
       color: #fff;
-      font-size: 13px;
+      font-size: 12px;
+      font-weight: 600;
     }
-    button { cursor: pointer; font-weight: 600; }
-    button:active { transform: scale(0.97); }
     .btn-primary { background: #16a34a; border-color: #22c55e; }
     .btn-danger { background: #dc2626; border-color: #ef4444; }
     .pad {
       display: grid;
-      grid-template-columns: repeat(3, 64px);
+      grid-template-columns: repeat(3, 66px);
       gap: 8px;
       justify-content: center;
       margin-top: 8px;
     }
     .pad button { height: 52px; font-size: 18px; }
-    .vision-decra { filter: contrast(1.35) saturate(1.45) hue-rotate(-15deg); }
-    .vision-tactical { filter: contrast(1.5) brightness(1.18) grayscale(0.7); }
   </style>
 </head>
 <body>
-  <div id="status" class="status">Conectando con juego-servidor-1 (puede tardar ~50s si estaba dormido)...</div>
+  <div id="status" class="status">Conectando con juego-servidor-1...</div>
 
   <div class="bar">
     <div id="hud">Saldo: $0.00 | 💎 0 | Sala: -</div>
     <input id="roomInput" placeholder="ID sala" size="10" />
-    <button class="btn-primary" onclick="createRoom('1v1')">Crear 1v1 ($1)</button>
-    <button class="btn-primary" onclick="createRoom('4v4')">Crear 4v4 ($1)</button>
+    <button class="btn-primary" onclick="createRoom('1v1')">1v1 ($1)</button>
+    <button class="btn-primary" onclick="createRoom('4v4')">4v4 ($1)</button>
     <button onclick="joinRoom()">Entrar</button>
   </div>
 
@@ -87,10 +91,10 @@
     <button onclick="setVision('TACTICAL')">Visión Táctica</button>
     <button onclick="buyItem('weapons', 'ak_phantom')">AK (120💎)</button>
     <button onclick="buyItem('passes', 'elite_pass_s1')">Pase (300💎)</button>
-    <button onclick="requestRecharge()">Recarga Demo (+100💎)</button>
+    <button onclick="requestRecharge()">+100💎</button>
   </div>
 
-  <canvas id="game" width="800" height="520"></canvas>
+  <div id="stage"></div>
 
   <div class="pad">
     <div></div>
@@ -104,7 +108,9 @@
     <div></div>
   </div>
 
-  <script>
+  <script type="module">
+    import * as THREE from "three";
+
     const SERVER_URL = "https://juego-servidor-1.onrender.com";
     const socket = io(SERVER_URL, {
       transports: ["websocket", "polling"],
@@ -120,9 +126,173 @@
     let currentVision = "BR";
     let profile = { balanceUsd: 0, diamonds: 0 };
 
-    const canvas = document.getElementById("game");
-    const ctx = canvas.getContext("2d");
+    const stage = document.getElementById("stage");
     const statusEl = document.getElementById("status");
+
+    // Escena Three.js
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0f172a);
+    scene.fog = new THREE.FogExp2(0x0f172a, 0.014);
+
+    const camera = new THREE.PerspectiveCamera(55, stage.clientWidth / stage.clientHeight, 0.1, 200);
+    camera.position.set(0, 16, 20);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(stage.clientWidth, stage.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    stage.appendChild(renderer.domElement);
+
+    // Luces
+    const ambient = new THREE.AmbientLight(0xffffff, 0.65);
+    scene.add(ambient);
+    const dirLight = new THREE.DirectionalLight(0xfff4d6, 1.3);
+    dirLight.position.set(14, 24, 12);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    // Mapa / suelo táctico
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(42, 30),
+      new THREE.MeshStandardMaterial({ color: 0x243447, roughness: 0.85 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const grid = new THREE.GridHelper(42, 21, 0x38bdf8, 0x1e293b);
+    grid.position.y = 0.02;
+    scene.add(grid);
+
+    // Anillo de zona BR
+    const zoneRing = new THREE.Mesh(
+      new THREE.RingGeometry(11.6, 12, 64),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+    );
+    zoneRing.rotation.x = -Math.PI / 2;
+    zoneRing.position.y = 0.05;
+    scene.add(zoneRing);
+
+    // Coberturas 3D
+    const coverGeo = new THREE.BoxGeometry(2.6, 2.2, 1.4);
+    const coverMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 });
+    [[-6, 1.1, -3], [6, 1.1, 3], [0, 1.1, -6], [0, 1.1, 6]].forEach(([x, y, z]) => {
+      const box = new THREE.Mesh(coverGeo, coverMat);
+      box.position.set(x, y, z);
+      box.castShadow = true;
+      box.receiveShadow = true;
+      scene.add(box);
+    });
+
+    const playerMeshes = new Map();
+
+    function createSoldierMesh(team, isMe) {
+      const group = new THREE.Group();
+      const bodyColor = team === "A" ? 0x16a34a : 0xdc2626;
+
+      // Piernas
+      const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.9, 0.35), legMat);
+      legL.position.set(-0.22, 0.45, 0);
+      const legR = legL.clone();
+      legR.position.x = 0.22;
+      group.add(legL, legR);
+
+      // Torso (chaleco)
+      const torso = new THREE.Mesh(
+        new THREE.BoxGeometry(0.95, 1.15, 0.55),
+        new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.5 })
+      );
+      torso.position.y = 1.45;
+      torso.castShadow = true;
+      group.add(torso);
+
+      // Cabeza + casco
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.34, 16, 16),
+        new THREE.MeshStandardMaterial({ color: 0xf1c27d })
+      );
+      head.position.y = 2.32;
+      const helmet = new THREE.Mesh(
+        new THREE.SphereGeometry(0.37, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.6),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.35, roughness: 0.4 })
+      );
+      helmet.position.y = 2.36;
+      group.add(head, helmet);
+
+      // Rifle
+      const gun = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, 0.2, 1.15),
+        new THREE.MeshStandardMaterial({ color: 0x090d16, metalness: 0.7, roughness: 0.3 })
+      );
+      gun.position.set(0.42, 1.55, 0.55);
+      group.add(gun);
+
+      // Aro indicador si eres tú
+      if (isMe) {
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.85, 1.05, 32),
+          new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.08;
+        group.add(ring);
+      }
+
+      return group;
+    }
+
+    function mapCoords(x, y) {
+      const wx = ((Number(x) || 400) / 800 - 0.5) * 36;
+      const wz = ((Number(y) || 260) / 520 - 0.5) * 24;
+      return { wx, wz };
+    }
+
+    function spawnTracer(fromPos, toPos) {
+      const points = [
+        new THREE.Vector3(fromPos.x, 1.6, fromPos.z),
+        new THREE.Vector3(toPos.x, 1.6, toPos.z)
+      ];
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(points),
+        new THREE.LineBasicMaterial({ color: 0xfde047 })
+      );
+      scene.add(line);
+      setTimeout(() => scene.remove(line), 140);
+    }
+
+    function syncScene() {
+      const ids = Object.keys(players);
+      for (const [id, mesh] of playerMeshes.entries()) {
+        if (!players[id]) {
+          scene.remove(mesh);
+          playerMeshes.delete(id);
+        }
+      }
+
+      let myWorld = null;
+      for (const id of ids) {
+        const p = players[id];
+        const isMe = id === userId;
+        let mesh = playerMeshes.get(id);
+        if (!mesh) {
+          mesh = createSoldierMesh(p.team, isMe);
+          scene.add(mesh);
+          playerMeshes.set(id, mesh);
+        }
+        const { wx, wz } = mapCoords(p.x, p.y);
+        mesh.position.set(wx, p.alive ? 0 : -0.6, wz);
+        mesh.rotation.z = p.alive ? 0 : Math.PI / 2.2;
+        if (isMe) myWorld = { wx, wz };
+      }
+
+      if (myWorld) {
+        camera.position.lerp(new THREE.Vector3(myWorld.wx, 12.5, myWorld.wz + 14.5), 0.12);
+        camera.lookAt(myWorld.wx, 1.2, myWorld.wz);
+      } else {
+        camera.lookAt(0, 0, 0);
+      }
+    }
 
     function updateHud() {
       const roomLabel = currentRoom ? `${currentRoom.id} (${currentRoom.mode})` : "-";
@@ -131,79 +301,63 @@
     }
 
     socket.on("connect", () => {
-      statusEl.textContent = "Conectado a juego-servidor-1.onrender.com";
+      statusEl.textContent = "Conectado a juego-servidor-1 (3D activo)";
       socket.emit("auth", { userId, nick: "Player" });
     });
-
-    socket.on("disconnect", () => {
-      statusEl.textContent = "Conexión perdida. Reintentando...";
-    });
-
-    socket.on("profile", (u) => {
-      profile = u;
-      updateHud();
-    });
-
+    socket.on("disconnect", () => { statusEl.textContent = "Reconectando..."; });
+    socket.on("profile", (u) => { profile = u; updateHud(); });
     socket.on("room_state", (r) => {
       currentRoom = r;
       players = r.players || {};
       document.getElementById("roomInput").value = r.id;
       updateHud();
-      draw();
+      syncScene();
     });
-
     socket.on("match_start", (info) => {
       statusEl.textContent = `¡Partida iniciada! Modo ${info.mode} · Visión ${info.vision}`;
     });
-
-    socket.on("players_sync", (p) => {
-      players = p || {};
-      draw();
-    });
-
+    socket.on("players_sync", (p) => { players = p || {}; syncScene(); });
     socket.on("match_end", (res) => {
-      alert(
-        `Ganó equipo ${res.winningTeam}\n` +
-        `Bote: $${res.grossPool}\n` +
-        `Comisión (20%): $${res.commission}\n` +
-        `Premio neto: $${res.netPrize} ($${res.sharePerWinner} c/u)`
-      );
+      alert(`Ganó equipo ${res.winningTeam}\nBote: $${res.grossPool}\nComisión 20%: $${res.commission}\nPremio neto: $${res.netPrize}`);
       if (currentRoom) currentRoom.status = "finished";
     });
+    socket.on("error_msg", (m) => alert(m));
 
-    socket.on("error_msg", (msg) => alert(msg));
-
-    function createRoom(mode) {
-      socket.emit("create_room", { mode, vision: currentVision });
-    }
-
-    function joinRoom() {
+    window.createRoom = (mode) => socket.emit("create_room", { mode, vision: currentVision });
+    window.joinRoom = () => {
       const roomId = document.getElementById("roomInput").value.trim();
       if (!roomId) return alert("Escribe el ID de la sala");
       socket.emit("join_room", { roomId });
-    }
-
-    function move(dx, dy) {
+    };
+    window.move = (dx, dy) => {
       if (!currentRoom) return alert("Crea o entra a una sala primero");
       socket.emit("move", { roomId: currentRoom.id, dx, dy });
-    }
-
-    function shootNearest() {
+    };
+    window.shootNearest = () => {
       if (!currentRoom) return alert("Crea o entra a una sala primero");
+      const me = players[userId];
       const target = Object.values(players).find((p) => p.id !== userId && p.alive);
       if (!target) return alert("No hay objetivos vivos");
+      if (me) spawnTracer(mapCoords(me.x, me.y), mapCoords(target.x, target.y));
       socket.emit("shoot", { roomId: currentRoom.id, targetId: target.id });
-    }
-
-    function setVision(mode) {
+    };
+    window.setVision = (mode) => {
       currentVision = mode;
-      canvas.className =
-        mode === "DECRA" ? "vision-decra" :
-        mode === "TACTICAL" ? "vision-tactical" : "";
-      draw();
-    }
-
-    async function buyItem(category, itemId) {
+      if (mode === "DECRA") {
+        scene.background.setHex(0x1e1028);
+        scene.fog.color.setHex(0x1e1028);
+        dirLight.color.setHex(0xf472b6);
+      } else if (mode === "TACTICAL") {
+        scene.background.setHex(0x0b1d18);
+        scene.fog.color.setHex(0x0b1d18);
+        dirLight.color.setHex(0x4ade80);
+      } else {
+        scene.background.setHex(0x0f172a);
+        scene.fog.color.setHex(0x0f172a);
+        dirLight.color.setHex(0xfff4d6);
+      }
+    };
+    window.buyItem = async (category, itemId) => {
       const res = await fetch(`${SERVER_URL}/shop/buy`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -214,60 +368,38 @@
       profile = data.user;
       updateHud();
       alert("Compra completada");
-    }
-
-    // Flujo de prueba de recarga (en producción confirma desde webhook real)
-    async function requestRecharge() {
+    };
+    window.requestRecharge = async () => {
       const intentRes = await fetch(`${SERVER_URL}/diamonds/recharge-intent`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId, packDiamonds: 100, amountUsd: 1 })
       });
       const intent = await intentRes.json();
-      if (!intentRes.ok) return alert(intent.error || "Error al crear recarga");
-
+      if (!intentRes.ok) return alert(intent.error || "Error");
       const confirmRes = await fetch(`${SERVER_URL}/diamonds/confirm`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ intentId: intent.intentId, proofToken: "demo_verified" })
       });
       const confirmed = await confirmRes.json();
-      if (!confirmRes.ok) return alert(confirmed.error || "Error al confirmar");
+      if (!confirmRes.ok) return alert(confirmed.error || "Error");
       profile.diamonds = confirmed.diamonds;
       updateHud();
       alert(`Diamantes acreditados: ${confirmed.diamonds}`);
+    };
+
+    window.addEventListener("resize", () => {
+      camera.aspect = stage.clientWidth / stage.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(stage.clientWidth, stage.clientHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      renderer.render(scene, camera);
     }
-
-    function draw() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // Zona / círculo central tipo BR
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(canvas.width / 2, canvas.height / 2, 210, 0, Math.PI * 2);
-      ctx.stroke();
-
-      Object.values(players).forEach((p) => {
-        const isMe = p.id === userId;
-        ctx.fillStyle = !p.alive ? "#475569" : (p.team === "A" ? "#22c55e" : "#ef4444");
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 17, 0, Math.PI * 2);
-        ctx.fill();
-
-        if (isMe) {
-          ctx.strokeStyle = "#facc15";
-          ctx.lineWidth = 3;
-          ctx.stroke();
-        }
-
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "12px sans-serif";
-        ctx.fillText(`${isMe ? "TÚ" : p.id.slice(0, 6)} (${p.hp})`, p.x - 32, p.y - 24);
-      });
-    }
-
-    draw();
+    animate();
   </script>
 </body>
 </html>
