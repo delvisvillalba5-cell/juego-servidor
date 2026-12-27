@@ -3,221 +3,374 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-  <title>Arena 3D · App Flow</title>
+  <title>ZETA ROYALE · 3D</title>
   <script src="https://cdn.socket.io/4.8.0/socket.io.min.js"></script>
   <style>
-    * { box-sizing: border-box; }
-    body {
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
       margin: 0;
-      background: #070b12;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #050914;
       color: #f8fafc;
       font-family: system-ui, -apple-system, sans-serif;
-      min-height: 100dvh;
     }
-    .screen {
+
+    /* Aviso de rotación solo cuando se entra a jugar o en vertical */
+    #rotateHint {
       display: none;
-      min-height: 100dvh;
-      padding: 18px;
-      flex-direction: column;
-      justify-content: center;
+      position: fixed;
+      inset: 0;
+      z-index: 95;
+      background: rgba(5, 9, 20, 0.96);
       align-items: center;
-      gap: 14px;
-      text-align: center;
-    }
-    .screen.active { display: flex; }
-    .card {
-      width: 100%;
-      max-width: 440px;
-      background: #111827;
-      border: 1px solid #334155;
-      border-radius: 16px;
-      padding: 20px;
-      display: flex;
+      justify-content: center;
       flex-direction: column;
       gap: 12px;
+      text-align: center;
+      padding: 24px;
     }
-    h1, h2 { margin: 0; }
-    .muted { color: #94a3b8; font-size: 13px; margin: 0; }
-    input, button {
-      width: 100%;
-      padding: 12px 14px;
-      border-radius: 10px;
-      border: 1px solid #334155;
-      background: #1e293b;
-      color: #fff;
-      font-size: 14px;
-      font-weight: 600;
-      touch-action: manipulation;
+    body.force-rotate.is-portrait #rotateHint { display: flex; }
+    .phone-icon {
+      width: 54px;
+      height: 86px;
+      border: 3px solid #38bdf8;
+      border-radius: 12px;
+      animation: tiltPhone 1.35s ease-in-out infinite alternate;
     }
-    .btn-primary { background: #16a34a; border-color: #22c55e; }
-    .btn-danger { background: #dc2626; border-color: #ef4444; }
-    .grid-2, .grid-3 { display: grid; gap: 10px; }
-    .grid-2 { grid-template-columns: repeat(2, 1fr); }
-    .grid-3 { grid-template-columns: repeat(3, 1fr); }
-    .option.selected { border-color: #38bdf8; background: #0369a1; }
+    @keyframes tiltPhone {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(-90deg); }
+    }
 
-    /* Pantalla de juego */
-    #screen-game { padding: 8px; justify-content: flex-start; gap: 8px; }
-    .topbar {
-      width: 100%;
-      max-width: 860px;
+    .layer { position: fixed; inset: 0; display: none; }
+    .layer.active { display: block; }
+
+    /* 1. SPLASH */
+    #splash {
+      background:
+        radial-gradient(circle at 72% 35%, rgba(250, 204, 21, 0.22), transparent 45%),
+        radial-gradient(circle at 25% 70%, rgba(56, 189, 248, 0.35), transparent 55%),
+        linear-gradient(135deg, #061024 0%, #0f172a 55%, #172554 100%);
+    }
+    .splash-inner {
+      height: 100%;
       display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 24px 32px;
+    }
+    .studio-tag {
+      align-self: flex-end;
+      font-weight: 900;
+      letter-spacing: 2px;
+      font-size: 18px;
+      color: #facc15;
+      text-shadow: 0 0 18px rgba(250, 204, 21, 0.55);
+    }
+    .splash-center { text-align: center; }
+    .splash-center h1 {
+      margin: 0;
+      font-size: clamp(34px, 6.5vw, 62px);
+      letter-spacing: 4px;
+      font-weight: 900;
+      text-transform: uppercase;
+    }
+    .bar-wrap {
+      width: min(540px, 85vw);
+      height: 9px;
+      margin: 14px auto 8px;
+      background: rgba(255,255,255,0.16);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      width: 28%;
+      height: 100%;
+      background: linear-gradient(90deg, #facc15, #f97316, #38bdf8);
+      transition: width 0.35s ease;
+    }
+
+    #toast {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-80px);
+      z-index: 80;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid #facc15;
+      color: #fef08a;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 13px;
+      transition: transform 0.3s ease;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* 2. LOBBY */
+    #lobby {
+      background:
+        radial-gradient(circle at 50% 68%, rgba(56, 189, 248, 0.26), transparent 52%),
+        linear-gradient(180deg, #071326 0%, #0c274e 55%, #06101d 100%);
+    }
+    #lobbyCanvasWrap { position: absolute; inset: 0; }
+    .hud-top {
+      position: absolute;
+      top: 10px;
+      left: 14px;
+      right: 14px;
+      display: flex;
       justify-content: space-between;
       align-items: center;
-      background: #111827;
-      border: 1px solid #1e293b;
-      border-radius: 12px;
-      padding: 8px 12px;
+      gap: 10px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .hud-group {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+    .pill {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      backdrop-filter: blur(6px);
+      padding: 6px 12px;
+      border-radius: 10px;
       font-size: 12px;
+      font-weight: 700;
     }
-    .topbar .mini-btn { width: auto; padding: 6px 10px; font-size: 12px; }
-    #stage {
-      width: 100%;
-      max-width: 860px;
-      aspect-ratio: 16 / 10;
+    .side-left {
+      position: absolute;
+      left: 14px;
+      top: 64px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 10;
+    }
+    .side-right {
+      position: absolute;
+      right: 14px;
+      top: 64px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 10;
+      width: 158px;
+    }
+    .bottom-dock {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      z-index: 10;
+    }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .play-box { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+    button, input {
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      background: rgba(15, 23, 42, 0.86);
+      color: #fff;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+    button.active { border-color: #facc15; background: rgba(202, 138, 4, 0.38); }
+    .btn-start {
+      background: linear-gradient(180deg, #fde047, #eab308);
+      color: #0f172a;
+      border: none;
+      font-size: 18px;
+      letter-spacing: 1.2px;
+      padding: 13px 36px;
+      border-radius: 12px;
+      box-shadow: 0 10px 26px rgba(234, 179, 8, 0.38);
+    }
+
+    #drawer {
+      position: fixed;
+      left: 50%;
+      bottom: 76px;
+      transform: translateX(-50%);
+      z-index: 25;
+      display: none;
+      width: min(680px, 94vw);
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid #38bdf8;
       border-radius: 14px;
-      overflow: hidden;
-      border: 2px solid #334155;
-      background: #0f172a;
-      position: relative;
-      touch-action: none;
+      padding: 14px;
     }
+    #drawer.show { display: block; }
+    .drawer-grid { display: grid; gap: 8px; margin-top: 8px; }
+
+    /* 3. ARENA 3D */
+    #game { background: #070b12; }
+    #gameCanvasWrap { position: absolute; inset: 0; }
     .crosshair {
       position: absolute;
       left: 50%;
       top: 50%;
-      width: 22px;
-      height: 22px;
+      width: 26px;
+      height: 26px;
       transform: translate(-50%, -50%);
-      border: 2px solid rgba(255, 255, 255, 0.85);
+      border: 2px solid rgba(255,255,255,0.88);
       border-radius: 50%;
       pointer-events: none;
+      z-index: 8;
     }
     .crosshair::after {
       content: "";
       position: absolute;
-      left: 50%;
-      top: 50%;
-      width: 4px;
-      height: 4px;
+      left: 50%; top: 50%;
+      width: 5px; height: 5px;
       background: #ef4444;
       border-radius: 50%;
       transform: translate(-50%, -50%);
     }
-    .controls {
-      width: 100%;
-      max-width: 860px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      padding: 4px 8px;
-    }
     .dpad {
+      position: fixed;
+      left: 18px; bottom: 18px;
+      z-index: 15;
       display: grid;
-      grid-template-columns: repeat(3, 56px);
+      grid-template-columns: repeat(3, 54px);
       gap: 6px;
     }
-    .dpad button { height: 50px; padding: 0; font-size: 17px; }
-    .actions { display: flex; flex-direction: column; gap: 8px; width: 130px; }
-    .fire-btn { height: 64px; font-size: 17px; }
-    .loader {
-      width: 42px;
-      height: 42px;
-      border: 4px solid #1e293b;
-      border-top-color: #38bdf8;
-      border-radius: 50%;
-      animation: spin 0.9s linear infinite;
-      margin: 6px auto;
+    .dpad button { height: 48px; padding: 0; font-size: 16px; }
+    .fire-cluster {
+      position: fixed;
+      right: 20px; bottom: 20px;
+      z-index: 15;
+      display: flex;
+      gap: 10px;
+      align-items: center;
     }
-    @keyframes spin { to { transform: rotate(360deg); } }
+    .btn-fire {
+      width: 80px; height: 80px;
+      border-radius: 999px;
+      background: #dc2626;
+      border: 2px solid #fca5a5;
+      font-size: 15px;
+    }
   </style>
 </head>
 <body>
-  <!-- 1. CARGANDO -->
-  <section id="screen-splash" class="screen active">
-    <div class="card">
-      <div class="loader"></div>
-      <h1>ARENA 3D</h1>
-      <p id="splashStatus" class="muted">Conectando con servidor...</p>
+  <div id="rotateHint">
+    <div class="phone-icon"></div>
+    <h2>Gira el teléfono para jugar</h2>
+    <p style="color:#94a3b8;max-width:300px;margin:0;">
+      El modo horizontal muestra el mapa, las casas y la cámara completa.
+    </p>
+    <button class="btn-start" style="font-size:14px;padding:10px 24px;" onclick="confirmRotate()">
+      Girar y entrar
+    </button>
+  </div>
+
+  <div id="toast">Hola, jugador</div>
+
+  <!-- 1. SPLASH -->
+  <section id="splash" class="layer active">
+    <div class="splash-inner">
+      <div class="studio-tag">ZETA STUDIO</div>
+      <div class="splash-center">
+        <h1>ZETA ROYALE</h1>
+        <div class="bar-wrap"><div id="splashBar" class="bar-fill"></div></div>
+        <div id="splashText" style="font-size:13px;color:#cbd5e1;">Cargando mundo 3D...</div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;">
+        <span>v1.2 · Arena 3D</span>
+        <span id="netState">Conectando...</span>
+      </div>
     </div>
   </section>
 
-  <!-- 2. REGISTRO -->
-  <section id="screen-register" class="screen">
-    <div class="card">
-      <h2>Crear perfil</h2>
-      <p class="muted">Entra con tu nombre de jugador para guardar tu cuenta local.</p>
-      <input id="nickInput" placeholder="Tu apodo (ej. Delvis)" maxlength="18" />
-      <button class="btn-primary" onclick="saveProfile()">Continuar</button>
+  <!-- 2. LOBBY -->
+  <section id="lobby" class="layer">
+    <div id="lobbyCanvasWrap"></div>
+
+    <div class="hud-top">
+      <div class="hud-group">
+        <div id="nickPill" class="pill">Jugador · Nv.1</div>
+        <div id="balPill" class="pill">Saldo: $0.00</div>
+        <div id="diaPill" class="pill">💎 0</div>
+      </div>
+      <div class="hud-group">
+        <input id="nickInput" placeholder="Apodo" style="width:110px;" />
+        <button onclick="saveNick()">Guardar</button>
+      </div>
+    </div>
+
+    <div class="side-left">
+      <button onclick="toggleDrawer('chars')">Personajes</button>
+      <button onclick="toggleDrawer('maps')">Mapas</button>
+      <button onclick="toggleDrawer('visions')">Visiones</button>
+      <button onclick="replayHeroTurn()">Girar PJ</button>
+    </div>
+
+    <div class="side-right">
+      <div class="pill" id="modeBadge">Modo: 1v1</div>
+      <button id="m1v1" class="active" onclick="setMode('1v1')">Escuadra 1v1</button>
+      <button id="m4v4" onclick="setMode('4v4')">Batalla 4v4</button>
+      <input id="roomInput" placeholder="ID sala" />
+      <button onclick="joinRoom()">Entrar a ID</button>
+    </div>
+
+    <div class="bottom-dock">
+      <div class="tabs">
+        <button class="active" onclick="toggleDrawer('chars')">PERSONAJE</button>
+        <button onclick="toggleDrawer('maps')">MAPA</button>
+        <button onclick="toggleDrawer('visions')">VISIÓN</button>
+      </div>
+      <div class="play-box">
+        <div class="pill" id="infoPill">Bermuda · BR</div>
+        <button class="btn-start" onclick="startMatch()">INICIAR</button>
+      </div>
     </div>
   </section>
 
-  <!-- 3. PERSONAJE -->
-  <section id="screen-character" class="screen">
-    <div class="card">
-      <h2>Elige tu personaje</h2>
-      <p class="muted">Cambia el aspecto del soldado en la arena.</p>
-      <div class="grid-2">
-        <button class="option selected" data-char="ranger" onclick="pickCharacter('ranger')">Ranger Verde</button>
-        <button class="option" data-char="striker" onclick="pickCharacter('striker')">Striker Azul</button>
-        <button class="option" data-char="vanguard" onclick="pickCharacter('vanguard')">Vanguard Ámbar</button>
-        <button class="option" data-char="phantom" onclick="pickCharacter('phantom')">Phantom Oscuro</button>
-      </div>
-      <button class="btn-primary" onclick="goScreen('screen-vision')">Siguiente: Visión</button>
+  <!-- DRAWER -->
+  <div id="drawer">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong id="drawerTitle">Seleccionar</strong>
+      <button onclick="closeDrawer()">Cerrar</button>
     </div>
-  </section>
+    <div id="drawerBody" class="drawer-grid"></div>
+  </div>
 
-  <!-- 4. VISIÓN -->
-  <section id="screen-vision" class="screen">
-    <div class="card">
-      <h2>Elige tu visión</h2>
-      <p class="muted">Puedes cambiarla también dentro de la partida.</p>
-      <div class="grid-3">
-        <button class="option selected" data-vis="BR" onclick="pickVision('BR')">BR</button>
-        <button class="option" data-vis="DECRA" onclick="pickVision('DECRA')">Decra</button>
-        <button class="option" data-vis="TACTICAL" onclick="pickVision('TACTICAL')">Táctica</button>
+  <!-- 3. ARENA 3D -->
+  <section id="game" class="layer">
+    <div id="gameCanvasWrap"></div>
+    <div class="crosshair"></div>
+
+    <div class="hud-top">
+      <div class="hud-group">
+        <div id="gameHud" class="pill">Sala: -</div>
       </div>
-      <button class="btn-primary" onclick="enterLobby()">Entrar al juego</button>
-    </div>
-  </section>
-
-  <!-- 5. JUEGO / LOBBY -->
-  <section id="screen-game" class="screen">
-    <div class="topbar">
-      <div id="hud">Jugador | Saldo: $0.00 | Sala: -</div>
-      <div style="display:flex; gap:6px; flex-wrap:wrap;">
-        <input id="roomInput" placeholder="ID sala" style="width:95px; padding:6px 8px; font-size:12px;" />
-        <button class="mini-btn btn-primary" onclick="createRoom('1v1')">1v1</button>
-        <button class="mini-btn btn-primary" onclick="createRoom('4v4')">4v4</button>
-        <button class="mini-btn" onclick="joinRoom()">Entrar</button>
-        <button class="mini-btn" onclick="cycleVision()">Visión</button>
-        <button class="mini-btn" onclick="goScreen('screen-character')">PJ</button>
+      <div class="hud-group">
+        <button onclick="cycleVision()">Visión</button>
+        <button onclick="backToLobby()">Lobby</button>
       </div>
     </div>
 
-    <div id="stage">
-      <div class="crosshair"></div>
+    <div class="dpad">
+      <div></div><button id="mUp">▲</button><div></div>
+      <button id="mLeft">◀</button><button id="mRot">↻</button><button id="mRight">▶</button>
+      <div></div><button id="mDown">▼</button><div></div>
     </div>
 
-    <div class="controls">
-      <div class="dpad">
-        <div></div>
-        <button id="btn-up">▲</button>
-        <div></div>
-        <button id="btn-left">◀</button>
-        <button id="btn-rot" title="Girar">↻</button>
-        <button id="btn-right">▶</button>
-        <div></div>
-        <button id="btn-down">▼</button>
-        <div></div>
-      </div>
-      <div class="actions">
-        <button class="btn-danger fire-btn" onclick="shootNearest()">FIRE</button>
-        <button onclick="resetYaw()">Frente</button>
-      </div>
+    <div class="fire-cluster">
+      <button onclick="resetYaw()">Frente</button>
+      <button class="btn-fire" onclick="shootNearest()">FIRE</button>
     </div>
   </section>
 
@@ -229,320 +382,543 @@
       reconnectionAttempts: 15
     });
 
-    const userId = localStorage.getItem("arena_uid") || ("u_" + Math.random().toString(36).slice(2, 8));
-    localStorage.setItem("arena_uid", userId);
+    const CHARACTERS = [
+      { id: "amber_runner", name: "Solar", jacket: 0xfacc15, vest: 0x1e293b, pants: 0x0f172a, hair: 0x111827 },
+      { id: "frost_striker", name: "Glaciar", jacket: 0x38bdf8, vest: 0x0f172a, pants: 0x1e3a8a, hair: 0xe2e8f0 },
+      { id: "crimson_oni", name: "Furia", jacket: 0xef4444, vest: 0x18181b, pants: 0x27272a, hair: 0x09090b },
+      { id: "emerald_scout", name: "Selva", jacket: 0x16a34a, vest: 0x14532d, pants: 0x1f2937, hair: 0x3f2e21 },
+      { id: "cyber_phantom", name: "Sombra", jacket: 0xa855f7, vest: 0x1e1b4b, pants: 0x090d16, hair: 0xc084fc }
+    ];
+    const MAPS = [
+      { id: "bermuda", name: "Bermuda", grass: 0x4d7c0f, dirt: 0x9a7b4f, road: 0x2b3544, roof: 0x991b1b, sky: 0x38bdf8, fog: 0x7dd3fc },
+      { id: "purgatorio", name: "Purgatorio", grass: 0x65a30d, dirt: 0xb45309, road: 0x334155, roof: 0x1d4ed8, sky: 0x60a5fa, fog: 0x93c5fd },
+      { id: "kalahari", name: "Kalahari", grass: 0xca8a04, dirt: 0xd97706, road: 0x44403c, roof: 0x7c2d12, sky: 0xf59e0b, fog: 0xfde68a }
+    ];
+    const VISIONS = ["BR", "DECRA", "TACTICAL"];
 
-    let nick = localStorage.getItem("arena_nick") || "";
-    let selectedChar = localStorage.getItem("arena_char") || "ranger";
-    let selectedVision = localStorage.getItem("arena_vision") || "BR";
-    let profile = { balanceUsd: 0 };
+    const userId = localStorage.getItem("zeta_uid") || ("u_" + Math.random().toString(36).slice(2, 8));
+    localStorage.setItem("zeta_uid", userId);
+
+    let nick = localStorage.getItem("zeta_nick") || "Delvis";
+    let charId = localStorage.getItem("zeta_char") || "amber_runner";
+    let mapId = localStorage.getItem("zeta_map") || "bermuda";
+    let vision = localStorage.getItem("zeta_vision") || "BR";
+    let mode = "1v1";
+    let profile = { balanceUsd: 0, diamonds: 0 };
     let currentRoom = null;
     let players = {};
     let cameraYaw = 0;
-    let moveInterval = null;
+    let moveTimer = null;
+    let heroIntroActive = true;
+    const heroTargetYaw = 0.22;
 
-    const CHAR_COLORS = {
-      ranger: 0x16a34a,
-      striker: 0x0284c7,
-      vanguard: 0xd97706,
-      phantom: 0x475569
-    };
-
-    function goScreen(id) {
-      document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
-      document.getElementById(id)?.classList.add("active");
-      if (id === "screen-game") resizeRenderer();
+    function syncPortrait() {
+      document.body.classList.toggle("is-portrait", window.innerHeight > window.innerWidth);
     }
-    window.goScreen = goScreen;
+    async function lockLandscapeNow() {
+      try {
+        if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+          await document.documentElement.requestFullscreen().catch(() => {});
+        }
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock("landscape").catch(() => {});
+        }
+      } catch (_) {}
+      syncPortrait();
+    }
+    window.confirmRotate = async () => {
+      await lockLandscapeNow();
+      document.body.classList.remove("force-rotate");
+      resizeLobby();
+      resizeGame();
+    };
+    window.addEventListener("resize", () => { syncPortrait(); resizeLobby(); resizeGame(); });
+    window.addEventListener("orientationchange", () => setTimeout(() => { syncPortrait(); resizeLobby(); resizeGame(); }, 180));
+    syncPortrait();
 
-    window.saveProfile = () => {
-      const val = document.getElementById("nickInput").value.trim();
-      if (!val) return alert("Escribe un apodo");
-      nick = val;
-      localStorage.setItem("arena_nick", nick);
-      socket.emit("auth", { userId, nick });
-      goScreen("screen-character");
+    const showToast = (msg) => {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 2500);
     };
 
-    window.pickCharacter = (charId) => {
-      selectedChar = charId;
-      localStorage.setItem("arena_char", charId);
-      document.querySelectorAll("[data-char]").forEach((b) => {
-        b.classList.toggle("selected", b.dataset.char === charId);
-      });
-      rebuildPlayerMeshes();
+    const setLayer = (id) => {
+      document.querySelectorAll(".layer").forEach((l) => l.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+      if (id === "lobby") {
+        document.body.classList.remove("force-rotate");
+        resizeLobby();
+        replayHeroTurn();
+      }
+      if (id === "game") {
+        document.body.classList.add("force-rotate");
+        lockLandscapeNow();
+        resizeGame();
+      }
     };
 
-    window.pickVision = (vis) => {
-      selectedVision = vis;
-      localStorage.setItem("arena_vision", vis);
-      document.querySelectorAll("[data-vis]").forEach((b) => {
-        b.classList.toggle("selected", b.dataset.vis === vis);
-      });
-      applyVision();
-    };
-
-    window.cycleVision = () => {
-      const order = ["BR", "DECRA", "TACTICAL"];
-      const next = order[(order.indexOf(selectedVision) + 1) % order.length];
-      pickVision(next);
-    };
-
-    window.enterLobby = () => {
-      socket.emit("auth", { userId, nick: nick || "Player" });
-      goScreen("screen-game");
-      applyVision();
-    };
-
-    function updateHud() {
+    function updateLabels() {
+      const m = MAPS.find((x) => x.id === mapId) || MAPS[0];
+      document.getElementById("nickPill").textContent = `${nick} · Nv.1`;
+      document.getElementById("balPill").textContent = `Saldo: $${Number(profile.balanceUsd || 0).toFixed(2)}`;
+      document.getElementById("diaPill").textContent = `💎 ${profile.diamonds || 0}`;
+      document.getElementById("modeBadge").textContent = `Modo: ${mode}`;
+      document.getElementById("infoPill").textContent = `${m.name} · ${vision}`;
+      document.getElementById("nickInput").value = nick;
       const roomTxt = currentRoom ? `${currentRoom.id} (${currentRoom.mode})` : "-";
-      document.getElementById("hud").textContent =
-        `${nick || "Player"} · ${selectedVision} | $${Number(profile.balanceUsd || 0).toFixed(2)} | Sala: ${roomTxt}`;
+      document.getElementById("gameHud").textContent = `${nick} · ${m.name} · ${vision} · Sala: ${roomTxt}`;
     }
+
+    window.closeDrawer = () => document.getElementById("drawer").classList.remove("show");
+    window.toggleDrawer = (kind) => {
+      const drawer = document.getElementById("drawer");
+      const body = document.getElementById("drawerBody");
+      const title = document.getElementById("drawerTitle");
+      if (drawer.classList.contains("show") && drawer.dataset.kind === kind) return drawer.classList.remove("show");
+      drawer.dataset.kind = kind;
+      body.innerHTML = "";
+      if (kind === "chars") {
+        title.textContent = "Elegir personaje";
+        body.style.gridTemplateColumns = "repeat(5, 1fr)";
+        CHARACTERS.forEach((c) => {
+          const b = document.createElement("button");
+          b.textContent = c.name;
+          if (c.id === charId) b.classList.add("active");
+          b.onclick = () => {
+            charId = c.id; localStorage.setItem("zeta_char", charId);
+            rebuildLobbyHero(); rebuildGamePlayers(); drawer.classList.remove("show");
+          };
+          body.appendChild(b);
+        });
+      } else if (kind === "maps") {
+        title.textContent = "Elegir mapa";
+        body.style.gridTemplateColumns = "repeat(3, 1fr)";
+        MAPS.forEach((m) => {
+          const b = document.createElement("button");
+          b.textContent = m.name;
+          if (m.id === mapId) b.classList.add("active");
+          b.onclick = () => {
+            mapId = m.id; localStorage.setItem("zeta_map", mapId);
+            applyEnvironment(); updateLabels(); drawer.classList.remove("show");
+          };
+          body.appendChild(b);
+        });
+      } else {
+        title.textContent = "Elegir visión";
+        body.style.gridTemplateColumns = "repeat(3, 1fr)";
+        VISIONS.forEach((v) => {
+          const b = document.createElement("button");
+          b.textContent = `Visión ${v}`;
+          if (v === vision) b.classList.add("active");
+          b.onclick = () => {
+            vision = v; localStorage.setItem("zeta_vision", vision);
+            applyEnvironment(); updateLabels(); drawer.classList.remove("show");
+          };
+          body.appendChild(b);
+        });
+      }
+      drawer.classList.add("show");
+    };
+
+    window.saveNick = () => {
+      const val = document.getElementById("nickInput").value.trim();
+      if (!val) return;
+      nick = val; localStorage.setItem("zeta_nick", nick);
+      socket.emit("auth", { userId, nick });
+      updateLabels(); showToast(`Hola, ${nick}`);
+    };
+    window.setMode = (m) => {
+      mode = m;
+      document.getElementById("m1v1").classList.toggle("active", m === "1v1");
+      document.getElementById("m4v4").classList.toggle("active", m === "4v4");
+      updateLabels();
+    };
+    window.cycleVision = () => {
+      vision = VISIONS[(VISIONS.indexOf(vision) + 1) % VISIONS.length];
+      localStorage.setItem("zeta_vision", vision);
+      applyEnvironment(); updateLabels();
+    };
+    window.startMatch = () => {
+      setLayer("game");
+      socket.emit("create_room", { mode, vision });
+    };
+    window.joinRoom = () => {
+      const id = document.getElementById("roomInput").value.trim();
+      if (!id) return alert("Escribe un ID de sala");
+      setLayer("game");
+      socket.emit("join_room", { roomId: id });
+    };
+    window.backToLobby = () => setLayer("lobby");
+    window.resetYaw = () => { cameraYaw = 0; syncGame(); };
+
+    let pct = 22;
+    const barTimer = setInterval(() => {
+      pct = Math.min(92, pct + 14);
+      document.getElementById("splashBar").style.width = pct + "%";
+    }, 200);
 
     socket.on("connect", () => {
-      document.getElementById("splashStatus").textContent = "Conectado. Preparando perfil...";
-      if (nick) {
-        document.getElementById("nickInput").value = nick;
-        socket.emit("auth", { userId, nick });
-        setTimeout(() => {
-          if (document.getElementById("screen-splash").classList.contains("active")) {
-            pickCharacter(selectedChar);
-            pickVision(selectedVision);
-            goScreen("screen-game");
-            applyVision();
-          }
-        }, 450);
-      } else {
-        setTimeout(() => goScreen("screen-register"), 450);
-      }
+      clearInterval(barTimer);
+      document.getElementById("splashBar").style.width = "100%";
+      document.getElementById("splashText").textContent = "Listo";
+      document.getElementById("netState").textContent = "Online";
+      socket.emit("auth", { userId, nick });
+      setTimeout(() => { setLayer("lobby"); updateLabels(); showToast(`Hola, ${nick}`); }, 420);
     });
-    socket.on("connect_error", () => {
-      document.getElementById("splashStatus").textContent = "Despertando servidor en Render...";
-    });
-    socket.on("profile", (u) => { profile = u; updateHud(); });
+    socket.on("connect_error", () => { document.getElementById("netState").textContent = "Despertando servidor..."; });
+    socket.on("profile", (u) => { profile = u || profile; updateLabels(); });
     socket.on("room_state", (r) => {
-      currentRoom = r;
-      players = r.players || {};
+      currentRoom = r; players = r.players || {};
       document.getElementById("roomInput").value = r.id;
-      updateHud();
-      syncScene();
+      updateLabels(); syncGame();
     });
-    socket.on("players_sync", (p) => { players = p || {}; syncScene(); });
-    socket.on("match_end", (res) => {
-      alert(`Ganó equipo ${res.winningTeam} · Premio neto: $${res.netPrize}`);
-    });
+    socket.on("players_sync", (p) => { players = p || {}; syncGame(); });
+    socket.on("match_end", (res) => alert(`Ganó equipo ${res.winningTeam} · Premio neto: $${res.netPrize}`));
     socket.on("error_msg", (m) => alert(m));
 
-    window.createRoom = (mode) => socket.emit("create_room", { mode, vision: selectedVision });
-    window.joinRoom = () => {
-      const roomId = document.getElementById("roomInput").value.trim();
-      if (!roomId) return alert("Escribe el ID de la sala");
-      socket.emit("join_room", { roomId });
-    };
-    window.resetYaw = () => { cameraYaw = 0; syncScene(); };
+    let THREE;
+    let lobbyScene, lobbyCam, lobbyRenderer, lobbyHero;
+    let gameScene, gameCam, gameRenderer, floorMat, dirtMat, roadMat, roofMat, crownMat, zoneRing;
+    const gameMeshes = new Map();
+    let rebuildLobbyHero = () => {};
+    let rebuildGamePlayers = () => {};
+    let applyEnvironment = () => {};
+    let syncGame = () => {};
+    let resizeLobby = () => {};
+    let resizeGame = () => {};
+    let replayHeroTurn = () => {};
 
-    function sendMove(dx, dy) {
-      if (!currentRoom) return;
-      const cos = Math.cos(cameraYaw);
-      const sin = Math.sin(cameraYaw);
-      const rx = dx * cos - dy * sin;
-      const ry = dx * sin + dy * cos;
-      socket.emit("move", { roomId: currentRoom.id, dx: rx, dy: ry });
-    }
-
-    function bindHold(id, fn) {
-      const el = document.getElementById(id);
-      const start = (e) => {
-        e.preventDefault();
-        fn();
-        clearInterval(moveInterval);
-        moveInterval = setInterval(fn, 110);
-      };
-      const stop = () => { clearInterval(moveInterval); moveInterval = null; };
-      el.addEventListener("pointerdown", start);
-      ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => el.addEventListener(ev, stop));
-    }
-
-    bindHold("btn-up", () => sendMove(0, -1));
-    bindHold("btn-down", () => sendMove(0, 1));
-    bindHold("btn-left", () => sendMove(-1, 0));
-    bindHold("btn-right", () => sendMove(1, 0));
-    bindHold("btn-rot", () => { cameraYaw += 0.14; syncScene(); });
-
-    // Arrastrar en el escenario para girar cámara TPS
-    const stage = document.getElementById("stage");
-    let dragX = null;
-    stage.addEventListener("pointerdown", (e) => { dragX = e.clientX; });
-    stage.addEventListener("pointermove", (e) => {
-      if (dragX === null) return;
-      cameraYaw -= (e.clientX - dragX) * 0.01;
-      dragX = e.clientX;
-      syncScene();
-    });
-    ["pointerup", "pointercancel"].forEach((ev) => stage.addEventListener(ev, () => { dragX = null; }));
-
-    // Three.js
-    let THREE, scene, camera, renderer, dirLight, floorMat, roadMat, crownMat;
-    const playerMeshes = new Map();
-    let syncScene = () => {};
-    let applyVision = () => {};
-    let rebuildPlayerMeshes = () => {};
-    let resizeRenderer = () => {};
-
-    const urls = [
+    for (const u of [
       "https://unpkg.com/three@0.169.0/build/three.module.js",
       "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
-    ];
-    for (const u of urls) {
+    ]) {
       try { THREE = await import(u); break; } catch (_) {}
     }
 
+    function buildDetailedSoldier(c) {
+      const g = new THREE.Group();
+      const jacketMat = new THREE.MeshStandardMaterial({ color: c.jacket, roughness: 0.42 });
+      const vestMat = new THREE.MeshStandardMaterial({ color: c.vest, roughness: 0.65 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: c.pants, roughness: 0.8 });
+      const bootMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.7 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.55 });
+      const hairMat = new THREE.MeshStandardMaterial({ color: c.hair, roughness: 0.6 });
+
+      // Piernas + botas
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.82, 0.32), pantsMat);
+      legL.position.set(-0.22, 0.46, 0);
+      const legR = legL.clone(); legR.position.x = 0.22;
+      const bootL = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 0.46), bootMat);
+      bootL.position.set(-0.22, 0.11, 0.06);
+      const bootR = bootL.clone(); bootR.position.x = 0.22;
+
+      // Torso + chaleco táctico + mochila
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.06, 0.52), jacketMat);
+      torso.position.y = 1.42;
+      const vest = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.76, 0.6), vestMat);
+      vest.position.set(0, 1.48, 0.02);
+      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.78, 0.34), vestMat);
+      pack.position.set(0, 1.5, -0.4);
+
+      // Brazos
+      const armL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.78, 0.26), jacketMat);
+      armL.position.set(-0.58, 1.42, 0.12);
+      armL.rotation.x = -0.35;
+      const armR = armL.clone();
+      armR.position.set(0.58, 1.42, 0.22);
+      armR.rotation.x = -0.65;
+
+      // Cabeza + cabello + visor
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 18), skinMat);
+      head.position.y = 2.28;
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.37, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.68), hairMat);
+      hair.position.set(0, 2.34, -0.03);
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.14), new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.7, roughness: 0.2 }));
+      visor.position.set(0, 2.32, 0.31);
+
+      // Rifle de asalto con cargador y mira
+      const rifle = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 1.25), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.65 }));
+      const mag = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.36, 0.18), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+      mag.position.set(0, -0.22, 0.12); mag.rotation.x = 0.25;
+      const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.28, 10), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+      scope.rotation.x = Math.PI / 2; scope.position.set(0, 0.15, -0.05);
+      rifle.add(body, mag, scope);
+      rifle.position.set(0.36, 1.54, 0.56);
+
+      g.add(legL, legR, bootL, bootR, torso, vest, pack, armL, armR, head, hair, visor, rifle);
+      return g;
+    }
+
     if (THREE) {
-      scene = new THREE.Scene();
-      camera = new THREE.PerspectiveCamera(60, 16 / 10, 0.1, 220);
-      renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.shadowMap.enabled = true;
-      stage.appendChild(renderer.domElement);
+      // Lobby
+      const lWrap = document.getElementById("lobbyCanvasWrap");
+      lobbyScene = new THREE.Scene();
+      lobbyCam = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 100);
+      lobbyCam.position.set(0.85, 2.1, 6.2);
+      lobbyCam.lookAt(0, 1.38, 0);
+      lobbyRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      lobbyRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      lWrap.appendChild(lobbyRenderer.domElement);
 
-      scene.add(new THREE.AmbientLight(0xffffff, 0.7));
-      dirLight = new THREE.DirectionalLight(0xfff4d6, 1.35);
-      dirLight.position.set(16, 28, 14);
-      dirLight.castShadow = true;
-      scene.add(dirLight);
+      lobbyScene.add(new THREE.AmbientLight(0xffffff, 1.15));
+      const key = new THREE.DirectionalLight(0xfff4d6, 1.45);
+      key.position.set(5, 9, 7);
+      lobbyScene.add(key);
 
-      floorMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.9 });
-      const floor = new THREE.Mesh(new THREE.PlaneGeometry(110, 90), floorMat);
+      const rim = new THREE.DirectionalLight(0x38bdf8, 0.9);
+      rim.position.set(-6, 4, -4);
+      lobbyScene.add(rim);
+
+      const ped = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.75, 2.05, 0.28, 36),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.5, roughness: 0.25 })
+      );
+      ped.position.y = -0.14;
+      const halo = new THREE.Mesh(
+        new THREE.RingGeometry(1.85, 2.08, 48),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+      );
+      halo.rotation.x = -Math.PI / 2; halo.position.y = 0.02;
+      lobbyScene.add(ped, halo);
+
+      rebuildLobbyHero = () => {
+        if (lobbyHero) lobbyScene.remove(lobbyHero);
+        const c = CHARACTERS.find((x) => x.id === charId) || CHARACTERS[0];
+        lobbyHero = buildDetailedSoldier(c);
+        lobbyHero.rotation.y = Math.PI;
+        heroIntroActive = true;
+        lobbyScene.add(lobbyHero);
+      };
+      replayHeroTurn = () => {
+        if (!lobbyHero) return;
+        lobbyHero.rotation.y = Math.PI;
+        heroIntroActive = true;
+      };
+      rebuildLobbyHero();
+
+      resizeLobby = () => {
+        const w = lWrap.clientWidth || window.innerWidth;
+        const h = lWrap.clientHeight || window.innerHeight;
+        lobbyCam.aspect = w / h; lobbyCam.updateProjectionMatrix(); lobbyRenderer.setSize(w, h);
+      };
+
+      // Arena 3D con mapa más detallado
+      const gWrap = document.getElementById("gameCanvasWrap");
+      gameScene = new THREE.Scene();
+      gameCam = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 260);
+      gameRenderer = new THREE.WebGLRenderer({ antialias: true });
+      gameRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      gWrap.appendChild(gameRenderer.domElement);
+
+      gameScene.add(new THREE.AmbientLight(0xffffff, 0.8));
+      const sun = new THREE.DirectionalLight(0xfff4d6, 1.35);
+      sun.position.set(18, 30, 16);
+      gameScene.add(sun);
+
+      floorMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.92 });
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(160, 140), floorMat);
       floor.rotation.x = -Math.PI / 2;
-      floor.receiveShadow = true;
-      scene.add(floor);
+      gameScene.add(floor);
 
-      roadMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.95 });
-      const roadNS = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 40), roadMat);
+      dirtMat = new THREE.MeshStandardMaterial({ color: 0x9a7b4f, roughness: 0.95 });
+      const plaza = new THREE.Mesh(new THREE.CircleGeometry(11, 32), dirtMat);
+      plaza.rotation.x = -Math.PI / 2; plaza.position.y = 0.02;
+      gameScene.add(plaza);
+
+      roadMat = new THREE.MeshStandardMaterial({ color: 0x2b3544, roughness: 0.95 });
+      const roadNS = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 68), roadMat);
       roadNS.rotation.x = -Math.PI / 2; roadNS.position.y = 0.03;
-      const roadEW = new THREE.Mesh(new THREE.PlaneGeometry(54, 4.6), roadMat);
+      const roadEW = new THREE.Mesh(new THREE.PlaneGeometry(78, 5.6), roadMat);
       roadEW.rotation.x = -Math.PI / 2; roadEW.position.y = 0.035;
-      scene.add(roadNS, roadEW);
+      gameScene.add(roadNS, roadEW);
 
-      const wallMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.8 });
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.65 });
-      [[-13, -9, 6, 3.5, 5], [13, -9, 6, 3.5, 5], [-13, 9, 6, 3.5, 5], [13, 9, 6, 3.5, 5]].forEach(([x, z, w, h, d]) => {
+      // Casas con paredes, ventanas, puerta y techo
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.8 });
+      roofMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.65 });
+      const winMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.5, roughness: 0.2 });
+      const houseSpecs = [
+        [-16, -12, 7.5, 4.2, 6], [16, -12, 8.2, 4.8, 6.2],
+        [-16, 12, 7.5, 4.2, 6], [16, 12, 7.2, 3.8, 5.8],
+        [-28, 0, 6.5, 3.6, 5.5], [28, 0, 6.5, 3.6, 5.5]
+      ];
+      houseSpecs.forEach(([x, z, w, h, d]) => {
         const house = new THREE.Group();
         const walls = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
-        walls.position.y = h / 2; walls.castShadow = true; walls.receiveShadow = true;
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.72, 2.1, 4), roofMat);
-        roof.position.y = h + 1.05; roof.rotation.y = Math.PI / 4; roof.castShadow = true;
-        house.add(walls, roof); house.position.set(x, 0, z);
-        scene.add(house);
+        walls.position.y = h / 2;
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.74, 2.5, 4), roofMat);
+        roof.position.y = h + 1.25; roof.rotation.y = Math.PI / 4;
+        const win1 = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 0.2), winMat);
+        win1.position.set(-w * 0.24, h * 0.58, d / 2 + 0.05);
+        const win2 = win1.clone(); win2.position.x = w * 0.24;
+        const door = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.1, 0.2), new THREE.MeshStandardMaterial({ color: 0x5c4033 }));
+        door.position.set(0, 1.05, d / 2 + 0.05);
+        house.add(walls, roof, win1, win2, door);
+        house.position.set(x, 0, z);
+        gameScene.add(house);
       });
 
-      const treeCoords = [[-20, -13], [-19, 2], [-20, 14], [20, -13], [21, 1], [19, 14], [-6, -14], [7, -14], [-6, 14], [7, 14]];
-      const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.24, 0.36, 1.8, 6), new THREE.MeshStandardMaterial({ color: 0x5c4033 }), treeCoords.length);
-      crownMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8 });
-      const crowns = new THREE.InstancedMesh(new THREE.ConeGeometry(1.6, 3.6, 7), crownMat, treeCoords.length);
+      // Muros de cobertura y contenedores
+      const coverCoords = [[-6, -4, 0], [6, 4, 0], [-6, 5, 1.57], [6, -5, 1.57]];
+      coverCoords.forEach(([x, z, rot], i) => {
+        const c = new THREE.Mesh(
+          new THREE.BoxGeometry(3.4, 1.6, 1.5),
+          new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0x0284c7 : 0xd97706, roughness: 0.6 })
+        );
+        c.position.set(x, 0.8, z); c.rotation.y = rot;
+        gameScene.add(c);
+      });
+
+      // Árboles en bosque perimetral
+      const treeCoords = [
+        [-24, -20], [-10, -22], [2, -23], [14, -22], [26, -19],
+        [-24, 20], [-10, 22], [2, 23], [14, 22], [26, 19],
+        [-34, -12], [-34, 12], [34, -12], [34, 12]
+      ];
+      const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.28, 0.42, 2.2, 7), new THREE.MeshStandardMaterial({ color: 0x5c4033 }), treeCoords.length);
+      crownMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85 });
+      const crowns = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(2.1, 0), crownMat, treeCoords.length);
       const dummy = new THREE.Object3D();
       treeCoords.forEach(([x, z], i) => {
-        dummy.position.set(x, 0.9, z); dummy.updateMatrix(); trunks.setMatrixAt(i, dummy.matrix);
-        dummy.position.set(x, 3.2, z); dummy.updateMatrix(); crowns.setMatrixAt(i, dummy.matrix);
+        dummy.position.set(x, 1.1, z); dummy.updateMatrix(); trunks.setMatrixAt(i, dummy.matrix);
+        dummy.position.set(x, 3.6, z); dummy.updateMatrix(); crowns.setMatrixAt(i, dummy.matrix);
       });
-      scene.add(trunks, crowns);
+      gameScene.add(trunks, crowns);
 
-      applyVision = () => {
-        if (!scene) return;
-        if (selectedVision === "DECRA") {
-          scene.background = new THREE.Color(0x220c33);
-          scene.fog = new THREE.FogExp2(0x220c33, 0.02);
-          floorMat.color.setHex(0x3b1854); roadMat.color.setHex(0x581c87); crownMat.color.setHex(0xc026d3);
-        } else if (selectedVision === "TACTICAL") {
-          scene.background = new THREE.Color(0x071d14);
-          scene.fog = new THREE.FogExp2(0x071d14, 0.015);
-          floorMat.color.setHex(0x133827); roadMat.color.setHex(0x14532d); crownMat.color.setHex(0x22c55e);
+      zoneRing = new THREE.Mesh(
+        new THREE.RingGeometry(17.6, 18.2, 72),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
+      );
+      zoneRing.rotation.x = -Math.PI / 2; zoneRing.position.y = 0.08;
+      gameScene.add(zoneRing);
+
+      applyEnvironment = () => {
+        const m = MAPS.find((x) => x.id === mapId) || MAPS[0];
+        if (!gameScene) return;
+        if (vision === "DECRA") {
+          gameScene.background = new THREE.Color(0x220c33);
+          gameScene.fog = new THREE.FogExp2(0x220c33, 0.017);
+          floorMat.color.setHex(0x3b1854); dirtMat.color.setHex(0x4c1d95); roadMat.color.setHex(0x581c87);
+          roofMat.color.setHex(0xdb2777); crownMat.color.setHex(0xc026d3); zoneRing.material.color.setHex(0xe879f9);
+        } else if (vision === "TACTICAL") {
+          gameScene.background = new THREE.Color(0x071d14);
+          gameScene.fog = new THREE.FogExp2(0x071d14, 0.013);
+          floorMat.color.setHex(0x133827); dirtMat.color.setHex(0x14532d); roadMat.color.setHex(0x064e3b);
+          roofMat.color.setHex(0x10b981); crownMat.color.setHex(0x22c55e); zoneRing.material.color.setHex(0x4ade80);
         } else {
-          scene.background = new THREE.Color(0x38bdf8);
-          scene.fog = new THREE.FogExp2(0x7dd3fc, 0.012);
-          floorMat.color.setHex(0x4d7c0f); roadMat.color.setHex(0x334155); crownMat.color.setHex(0x15803d);
+          gameScene.background = new THREE.Color(m.sky);
+          gameScene.fog = new THREE.FogExp2(m.fog, 0.01);
+          floorMat.color.setHex(m.grass); dirtMat.color.setHex(m.dirt); roadMat.color.setHex(m.road);
+          roofMat.color.setHex(m.roof); crownMat.color.setHex(0x15803d); zoneRing.material.color.setHex(0x38bdf8);
         }
-        updateHud();
       };
-
-      function createSoldier(team, isMe) {
-        const g = new THREE.Group();
-        const color = isMe ? (CHAR_COLORS[selectedChar] || 0x16a34a) : (team === "A" ? 0x22c55e : 0xef4444);
-        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.2, 0.55), new THREE.MeshStandardMaterial({ color }));
-        torso.position.y = 1.45; torso.castShadow = true;
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 16), new THREE.MeshStandardMaterial({ color: 0xf1c27d }));
-        head.position.y = 2.35;
-        const gun = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.2, 1.2), new THREE.MeshStandardMaterial({ color: 0x090d16 }));
-        gun.position.set(0.45, 1.55, 0.55);
-        g.add(torso, head, gun);
-        return g;
-      }
-
-      rebuildPlayerMeshes = () => {
-        for (const [, m] of playerMeshes.entries()) scene.remove(m);
-        playerMeshes.clear();
-        syncScene();
-      };
+      applyEnvironment();
 
       const mapCoords = (x, y) => ({
-        wx: ((Number(x) || 400) / 800 - 0.5) * 44,
-        wz: ((Number(y) || 260) / 520 - 0.5) * 32
+        wx: ((Number(x) || 400) / 800 - 0.5) * 48,
+        wz: ((Number(y) || 260) / 520 - 0.5) * 36
       });
 
-      syncScene = () => {
+      rebuildGamePlayers = () => {
+        for (const [, m] of gameMeshes.entries()) gameScene.remove(m);
+        gameMeshes.clear(); syncGame();
+      };
+
+      syncGame = () => {
         const ids = Object.keys(players);
-        for (const [id, mesh] of playerMeshes.entries()) {
-          if (!players[id]) { scene.remove(mesh); playerMeshes.delete(id); }
+        for (const [id, mesh] of gameMeshes.entries()) {
+          if (!players[id]) { gameScene.remove(mesh); gameMeshes.delete(id); }
         }
         let mePos = null;
+        const myChar = CHARACTERS.find((x) => x.id === charId) || CHARACTERS[0];
         for (const id of ids) {
           const p = players[id];
-          let mesh = playerMeshes.get(id);
+          let mesh = gameMeshes.get(id);
           if (!mesh) {
-            mesh = createSoldier(p.team, id === userId);
-            scene.add(mesh);
-            playerMeshes.set(id, mesh);
+            const cObj = id === userId ? myChar : {
+              jacket: p.team === "A" ? 0x22c55e : 0xef4444,
+              vest: 0x0f172a, pants: 0x1e293b, hair: 0x111827
+            };
+            mesh = buildDetailedSoldier(cObj);
+            gameScene.add(mesh); gameMeshes.set(id, mesh);
           }
           const { wx, wz } = mapCoords(p.x, p.y);
           mesh.position.set(wx, p.alive ? 0 : -0.6, wz);
           if (id === userId) mePos = { wx, wz };
         }
-
-        // Cámara TPS detrás del hombro
         if (mePos) {
-          const dist = 8.5;
-          const cx = mePos.wx + Math.sin(cameraYaw) * dist;
-          const cz = mePos.wz + Math.cos(cameraYaw) * dist;
-          camera.position.lerp(new THREE.Vector3(cx, 4.3, cz), 0.22);
-          camera.lookAt(mePos.wx - Math.sin(cameraYaw) * 4, 1.8, mePos.wz - Math.cos(cameraYaw) * 4);
+          const dist = 8.2;
+          gameCam.position.lerp(new THREE.Vector3(mePos.wx + Math.sin(cameraYaw) * dist, 4.1, mePos.wz + Math.cos(cameraYaw) * dist), 0.22);
+          gameCam.lookAt(mePos.wx - Math.sin(cameraYaw) * 4.5, 1.75, mePos.wz - Math.cos(cameraYaw) * 4.5);
         } else {
-          camera.position.set(0, 6.5, 14);
-          camera.lookAt(0, 1.5, 0);
+          gameCam.position.set(0, 8.5, 18);
+          gameCam.lookAt(0, 1.5, 0);
         }
       };
 
-      window.shootNearest = () => {
-        if (!currentRoom) return alert("Crea o entra a una sala primero");
-        const target = Object.values(players).find((p) => p.id !== userId && p.alive);
-        if (!target) return alert("No hay objetivos vivos");
-        socket.emit("shoot", { roomId: currentRoom.id, targetId: target.id });
+      resizeGame = () => {
+        const w = gWrap.clientWidth || window.innerWidth;
+        const h = gWrap.clientHeight || window.innerHeight;
+        gameCam.aspect = w / h; gameCam.updateProjectionMatrix(); gameRenderer.setSize(w, h);
       };
 
-      resizeRenderer = () => {
-        const w = stage.clientWidth || 640;
-        const h = stage.clientHeight || 400;
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        renderer.setSize(w, h);
-      };
-      window.addEventListener("resize", resizeRenderer);
+      let dragX = null;
+      lWrap.addEventListener("pointerdown", (e) => { dragX = e.clientX; heroIntroActive = false; });
+      lWrap.addEventListener("pointermove", (e) => {
+        if (dragX === null || !lobbyHero) return;
+        lobbyHero.rotation.y += (e.clientX - dragX) * 0.012; dragX = e.clientX;
+      });
+      gWrap.addEventListener("pointerdown", (e) => { dragX = e.clientX; });
+      gWrap.addEventListener("pointermove", (e) => {
+        if (dragX === null) return;
+        cameraYaw -= (e.clientX - dragX) * 0.01; dragX = e.clientX; syncGame();
+      });
+      ["pointerup", "pointercancel"].forEach((ev) => window.addEventListener(ev, () => { dragX = null; }));
 
-      (function loop() {
+      (function loop(t) {
         requestAnimationFrame(loop);
-        renderer.render(scene, camera);
+        if (document.getElementById("lobby").classList.contains("active")) {
+          if (lobbyHero) {
+            if (heroIntroActive) {
+              lobbyHero.rotation.y += (heroTargetYaw - lobbyHero.rotation.y) * 0.08;
+              if (Math.abs(lobbyHero.rotation.y - heroTargetYaw) < 0.015) heroIntroActive = false;
+            } else if (dragX === null) {
+              lobbyHero.rotation.y += 0.0035;
+            }
+            lobbyHero.position.y = Math.sin((t || 0) * 0.003) * 0.04;
+          }
+          lobbyRenderer.render(lobbyScene, lobbyCam);
+        } else if (document.getElementById("game").classList.contains("active")) {
+          gameRenderer.render(gameScene, gameCam);
+        }
       })();
     }
+
+    function sendMove(dx, dy) {
+      if (!currentRoom) return;
+      const cos = Math.cos(cameraYaw), sin = Math.sin(cameraYaw);
+      socket.emit("move", { roomId: currentRoom.id, dx: dx * cos - dy * sin, dy: dx * sin + dy * cos });
+    }
+    function hold(id, fn) {
+      const el = document.getElementById(id);
+      const start = (e) => { e.preventDefault(); fn(); clearInterval(moveTimer); moveTimer = setInterval(fn, 110); };
+      const stop = () => { clearInterval(moveTimer); moveTimer = null; };
+      el.addEventListener("pointerdown", start);
+      ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => el.addEventListener(ev, stop));
+    }
+    hold("mUp", () => sendMove(0, -1));
+    hold("mDown", () => sendMove(0, 1));
+    hold("mLeft", () => sendMove(-1, 0));
+    hold("mRight", () => sendMove(1, 0));
+    hold("mRot", () => { cameraYaw += 0.14; syncGame(); });
+
+    window.shootNearest = () => {
+      if (!currentRoom) return alert("Crea o entra a una sala primero");
+      const target = Object.values(players).find((p) => p.id !== userId && p.alive);
+      if (!target) return alert("No hay objetivos vivos");
+      socket.emit("shoot", { roomId: currentRoom.id, targetId: target.id });
+    };
   </script>
 </body>
 </html>
