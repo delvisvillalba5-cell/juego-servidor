@@ -1,164 +1,273 @@
-‎<!DOCTYPE html>
-‎<html lang="es">
-‎<head>
-‎    <meta charset="UTF-8">
-‎    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-‎    <title>Zeta Battle - 3D</title>
-‎    <style>
-‎        * {
-‎            box-sizing: border-box;
-‎            margin: 0;
-‎            padding: 0;
-‎            user-select: none;
-‎            -webkit-user-select: none;
-‎        }
-‎        body, html {
-‎            width: 100%;
-‎            height: 100%;
-‎            overflow: hidden;
-‎            background-color: #0b1320;
-‎            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-‎            touch-action: none;
-‎        }
-‎        #game-container {
-‎            position: relative;
-‎            width: 100vw;
-‎            height: 100vh;
-‎        }
-‎        canvas {
-‎            display: block;
-‎            width: 100%;
-‎            height: 100%;
-‎        }
-‎        /* Retícula central */
-‎        #crosshair {
-‎            position: absolute;
-‎            top: 50%;
-‎            left: 50%;
-‎            width: 28px;
-‎            height: 28px;
-‎            transform: translate(-50%, -50%);
-‎            border: 2px solid rgba(255, 255, 255, 0.9);
-‎            border-radius: 50%;
-‎            pointer-events: none;
-‎            z-index: 6;
-‎            display: none;
-‎            box-shadow: 0 0 8px rgba(255, 59, 48, 0.75);
-‎        }
-‎        #crosshair::before, #crosshair::after {
-‎            content: '';
-‎            position: absolute;
-‎            background: rgba(255, 255, 255, 0.9);
-‎        }
-‎        #crosshair::before {
-‎            width: 2px;
-‎            height: 8px;
-‎            top: -10px;
-‎            left: 50%;
-‎            transform: translateX(-50%);
-‎            box-shadow: 0 36px 0 rgba(255, 255, 255, 0.9);
-‎        }
-‎        #crosshair::after {
-‎            width: 5px;
-‎            height: 5px;
-‎            background: #ff3b30;
-‎            border-radius: 50%;
-‎            top: 50%;
-‎            left: 50%;
-‎            transform: translate(-50%, -50%);
-‎        }
-‎        /* HUD Superior */
-‎        #hud-top {
-‎            position: absolute;
-‎            top: 12px;
-‎            left: 12px;
-‎            right: 12px;
-‎            display: flex;
-‎            justify-content: space-between;
-‎            align-items: center;
-‎            pointer-events: none;
-‎            z-index: 5;
-‎        }
-‎        .player-card {
-‎            background: linear-gradient(135deg, rgba(15, 23, 42, 0.82), rgba(2, 6, 23, 0.72));
-‎            border: 1px solid rgba(250, 204, 21, 0.65);
-‎            border-radius: 10px;
-‎            padding: 7px 13px;
-‎            color: #facc15;
-‎            font-weight: 700;
-‎            font-size: 13px;
-‎            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
-‎        }
-‎        /* Barra de vida */
-‎        #hud-hp {
-‎            position: absolute;
-‎            bottom: 22px;
-‎            left: 50%;
-‎            transform: translateX(-50%);
-‎            width: 175px;
-‎            background: rgba(15, 23, 42, 0.8);
-‎            border: 1px solid rgba(255, 255, 255, 0.25);
-‎            border-radius: 10px;
-‎            padding: 6px 10px;
-‎            color: #fff;
-‎            font-size: 11px;
-‎            font-weight: 700;
-‎            text-align: center;
-‎            pointer-events: none;
-‎            z-index: 5;
-‎        }
-‎        .hp-track {
-‎            width: 100%;
-‎            height: 8px;
-‎            background: #1e293b;
-‎            border-radius: 5px;
-‎            overflow: hidden;
-‎            margin-top: 4px;
-‎        }
-‎        .hp-bar {
-‎            width: 100%;
-‎            height: 100%;
-‎            background: linear-gradient(90deg, #16a34a, #4ade80);
-‎        }
-‎        /* Capa de controles */
-‎        .controls-layer {
-‎            position: absolute;
-‎            inset: 0;
-‎            pointer-events: none;
-‎            z-index: 5;
-‎        }
-‎        #aim-zone {
-‎            position: absolute;
-‎            top: 0;
-‎            right: 0;
-‎            width: 56%;
-‎            height: 100%;
-‎            pointer-events: auto;
-‎            touch-action: none;
-‎            z-index: 4;
-‎        }
-‎        .touch-btn {
-‎            position: absolute;
-‎            background: rgba(15, 23, 42, 0.55);
-‎            border: 2px solid rgba(255, 255, 255, 0.65);
-‎            border-radius: 50%;
-‎            width: 52px;
-‎            height: 52px;
-‎            display: flex;
-‎            align-items: center;
-‎            justify-content: center;
-‎            color: white;
-‎            font-size: 20px;
-‎            pointer-events: auto;
-‎            touch-action: none;
-‎            z-index: 6;
-‎            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
-‎        }
-‎        .touch-btn:active, .touch-btn.active {
-‎            transform: scale(0.92);
-‎            background: rgba(250, 204, 21, 0.38);
-‎            border-color: #facc15;
-‎        }
-‎        #btn-disparo {
-‎            bottom: 34px;
-‎            right: 24px;
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Arena App</title>
+  <script src="https://cdn.socket.io/4.8.0/socket.io.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #0b0f17;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+      text-align: center;
+      padding-bottom: 20px;
+    }
+    .status {
+      background: #172033;
+      color: #93c5fd;
+      font-size: 13px;
+      padding: 6px 10px;
+    }
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+      align-items: center;
+      padding: 8px;
+    }
+    #hud {
+      width: 100%;
+      font-weight: 700;
+      color: #4ade80;
+    }
+    canvas {
+      background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+      border: 2px solid #334155;
+      border-radius: 10px;
+      width: 96vw;
+      max-width: 800px;
+      height: auto;
+      aspect-ratio: 800 / 520;
+      display: block;
+      margin: 6px auto;
+      touch-action: none;
+    }
+    button, input {
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #fff;
+      font-size: 13px;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button:active { transform: scale(0.97); }
+    .btn-primary { background: #16a34a; border-color: #22c55e; }
+    .btn-danger { background: #dc2626; border-color: #ef4444; }
+    .pad {
+      display: grid;
+      grid-template-columns: repeat(3, 64px);
+      gap: 8px;
+      justify-content: center;
+      margin-top: 8px;
+    }
+    .pad button { height: 52px; font-size: 18px; }
+    .vision-decra { filter: contrast(1.35) saturate(1.45) hue-rotate(-15deg); }
+    .vision-tactical { filter: contrast(1.5) brightness(1.18) grayscale(0.7); }
+  </style>
+</head>
+<body>
+  <div id="status" class="status">Conectando con juego-servidor-1 (puede tardar ~50s si estaba dormido)...</div>
+
+  <div class="bar">
+    <div id="hud">Saldo: $0.00 | 💎 0 | Sala: -</div>
+    <input id="roomInput" placeholder="ID sala" size="10" />
+    <button class="btn-primary" onclick="createRoom('1v1')">Crear 1v1 ($1)</button>
+    <button class="btn-primary" onclick="createRoom('4v4')">Crear 4v4 ($1)</button>
+    <button onclick="joinRoom()">Entrar</button>
+  </div>
+
+  <div class="bar">
+    <button onclick="setVision('BR')">Visión BR</button>
+    <button onclick="setVision('DECRA')">Visión Decra</button>
+    <button onclick="setVision('TACTICAL')">Visión Táctica</button>
+    <button onclick="buyItem('weapons', 'ak_phantom')">AK (120💎)</button>
+    <button onclick="buyItem('passes', 'elite_pass_s1')">Pase (300💎)</button>
+    <button onclick="requestRecharge()">Recarga Demo (+100💎)</button>
+  </div>
+
+  <canvas id="game" width="800" height="520"></canvas>
+
+  <div class="pad">
+    <div></div>
+    <button onclick="move(0, -1)">▲</button>
+    <div></div>
+    <button onclick="move(-1, 0)">◀</button>
+    <button class="btn-danger" onclick="shootNearest()">FIRE</button>
+    <button onclick="move(1, 0)">▶</button>
+    <div></div>
+    <button onclick="move(0, 1)">▼</button>
+    <div></div>
+  </div>
+
+  <script>
+    const SERVER_URL = "https://juego-servidor-1.onrender.com";
+    const socket = io(SERVER_URL, {
+      transports: ["websocket", "polling"],
+      reconnection: true,
+      reconnectionAttempts: 10
+    });
+
+    const userId = localStorage.getItem("arena_uid") || ("u_" + Math.random().toString(36).slice(2, 8));
+    localStorage.setItem("arena_uid", userId);
+
+    let currentRoom = null;
+    let players = {};
+    let currentVision = "BR";
+    let profile = { balanceUsd: 0, diamonds: 0 };
+
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const statusEl = document.getElementById("status");
+
+    function updateHud() {
+      const roomLabel = currentRoom ? `${currentRoom.id} (${currentRoom.mode})` : "-";
+      document.getElementById("hud").textContent =
+        `Saldo: $${Number(profile.balanceUsd || 0).toFixed(2)} | 💎 ${profile.diamonds || 0} | Sala: ${roomLabel}`;
+    }
+
+    socket.on("connect", () => {
+      statusEl.textContent = "Conectado a juego-servidor-1.onrender.com";
+      socket.emit("auth", { userId, nick: "Player" });
+    });
+
+    socket.on("disconnect", () => {
+      statusEl.textContent = "Conexión perdida. Reintentando...";
+    });
+
+    socket.on("profile", (u) => {
+      profile = u;
+      updateHud();
+    });
+
+    socket.on("room_state", (r) => {
+      currentRoom = r;
+      players = r.players || {};
+      document.getElementById("roomInput").value = r.id;
+      updateHud();
+      draw();
+    });
+
+    socket.on("match_start", (info) => {
+      statusEl.textContent = `¡Partida iniciada! Modo ${info.mode} · Visión ${info.vision}`;
+    });
+
+    socket.on("players_sync", (p) => {
+      players = p || {};
+      draw();
+    });
+
+    socket.on("match_end", (res) => {
+      alert(
+        `Ganó equipo ${res.winningTeam}\n` +
+        `Bote: $${res.grossPool}\n` +
+        `Comisión (20%): $${res.commission}\n` +
+        `Premio neto: $${res.netPrize} ($${res.sharePerWinner} c/u)`
+      );
+      if (currentRoom) currentRoom.status = "finished";
+    });
+
+    socket.on("error_msg", (msg) => alert(msg));
+
+    function createRoom(mode) {
+      socket.emit("create_room", { mode, vision: currentVision });
+    }
+
+    function joinRoom() {
+      const roomId = document.getElementById("roomInput").value.trim();
+      if (!roomId) return alert("Escribe el ID de la sala");
+      socket.emit("join_room", { roomId });
+    }
+
+    function move(dx, dy) {
+      if (!currentRoom) return alert("Crea o entra a una sala primero");
+      socket.emit("move", { roomId: currentRoom.id, dx, dy });
+    }
+
+    function shootNearest() {
+      if (!currentRoom) return alert("Crea o entra a una sala primero");
+      const target = Object.values(players).find((p) => p.id !== userId && p.alive);
+      if (!target) return alert("No hay objetivos vivos");
+      socket.emit("shoot", { roomId: currentRoom.id, targetId: target.id });
+    }
+
+    function setVision(mode) {
+      currentVision = mode;
+      canvas.className =
+        mode === "DECRA" ? "vision-decra" :
+        mode === "TACTICAL" ? "vision-tactical" : "";
+      draw();
+    }
+
+    async function buyItem(category, itemId) {
+      const res = await fetch(`${SERVER_URL}/shop/buy`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, category, itemId })
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.error || "Error al comprar");
+      profile = data.user;
+      updateHud();
+      alert("Compra completada");
+    }
+
+    // Flujo de prueba de recarga (en producción confirma desde webhook real)
+    async function requestRecharge() {
+      const intentRes = await fetch(`${SERVER_URL}/diamonds/recharge-intent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, packDiamonds: 100, amountUsd: 1 })
+      });
+      const intent = await intentRes.json();
+      if (!intentRes.ok) return alert(intent.error || "Error al crear recarga");
+
+      const confirmRes = await fetch(`${SERVER_URL}/diamonds/confirm`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ intentId: intent.intentId, proofToken: "demo_verified" })
+      });
+      const confirmed = await confirmRes.json();
+      if (!confirmRes.ok) return alert(confirmed.error || "Error al confirmar");
+      profile.diamonds = confirmed.diamonds;
+      updateHud();
+      alert(`Diamantes acreditados: ${confirmed.diamonds}`);
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Zona / círculo central tipo BR
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(canvas.width / 2, canvas.height / 2, 210, 0, Math.PI * 2);
+      ctx.stroke();
+
+      Object.values(players).forEach((p) => {
+        const isMe = p.id === userId;
+        ctx.fillStyle = !p.alive ? "#475569" : (p.team === "A" ? "#22c55e" : "#ef4444");
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 17, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (isMe) {
+          ctx.strokeStyle = "#facc15";
+          ctx.lineWidth = 3;
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "12px sans-serif";
+        ctx.fillText(`${isMe ? "TÚ" : p.id.slice(0, 6)} (${p.hp})`, p.x - 32, p.y - 24);
+      });
+    }
+
+    draw();
+  </script>
+</body>
+</html>
