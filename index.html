@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
-  <title>Arena 3D · Mapa & Visiones</title>
+  <title>Arena 3D · App Flow</title>
   <script src="https://cdn.socket.io/4.8.0/socket.io.min.js"></script>
   <style>
     * { box-sizing: border-box; }
@@ -12,139 +12,217 @@
       background: #070b12;
       color: #f8fafc;
       font-family: system-ui, -apple-system, sans-serif;
+      min-height: 100dvh;
+    }
+    .screen {
+      display: none;
+      min-height: 100dvh;
+      padding: 18px;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
       text-align: center;
-      padding-bottom: 18px;
     }
-    .status {
+    .screen.active { display: flex; }
+    .card {
+      width: 100%;
+      max-width: 440px;
       background: #111827;
-      color: #93c5fd;
-      font-size: 12px;
-      padding: 6px 10px;
-      word-break: break-word;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
-    .bar {
+    h1, h2 { margin: 0; }
+    .muted { color: #94a3b8; font-size: 13px; margin: 0; }
+    input, button {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      touch-action: manipulation;
+    }
+    .btn-primary { background: #16a34a; border-color: #22c55e; }
+    .btn-danger { background: #dc2626; border-color: #ef4444; }
+    .grid-2, .grid-3 { display: grid; gap: 10px; }
+    .grid-2 { grid-template-columns: repeat(2, 1fr); }
+    .grid-3 { grid-template-columns: repeat(3, 1fr); }
+    .option.selected { border-color: #38bdf8; background: #0369a1; }
+
+    /* Pantalla de juego */
+    #screen-game { padding: 8px; justify-content: flex-start; gap: 8px; }
+    .topbar {
+      width: 100%;
+      max-width: 860px;
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
-      justify-content: center;
+      justify-content: space-between;
       align-items: center;
-      padding: 6px;
-    }
-    #hud {
-      width: 100%;
-      font-weight: 700;
-      color: #4ade80;
-      font-size: 14px;
-    }
-    #stage {
-      width: 96vw;
-      max-width: 820px;
-      aspect-ratio: 16 / 10;
-      margin: 4px auto;
+      background: #111827;
+      border: 1px solid #1e293b;
       border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 12px;
+    }
+    .topbar .mini-btn { width: auto; padding: 6px 10px; font-size: 12px; }
+    #stage {
+      width: 100%;
+      max-width: 860px;
+      aspect-ratio: 16 / 10;
+      border-radius: 14px;
       overflow: hidden;
       border: 2px solid #334155;
       background: #0f172a;
       position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      touch-action: none;
     }
-    #visionBadge {
+    .crosshair {
       position: absolute;
-      top: 10px;
-      left: 10px;
-      z-index: 2;
-      background: rgba(15, 23, 42, 0.82);
-      border: 1px solid rgba(148, 163, 184, 0.45);
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.4px;
+      left: 50%;
+      top: 50%;
+      width: 22px;
+      height: 22px;
+      transform: translate(-50%, -50%);
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      border-radius: 50%;
       pointer-events: none;
     }
-    button, input {
-      padding: 8px 10px;
-      border-radius: 8px;
-      border: 1px solid #334155;
-      background: #1e293b;
-      color: #fff;
-      font-size: 12px;
-      font-weight: 600;
-      user-select: none;
-      -webkit-user-select: none;
-      touch-action: manipulation;
+    .crosshair::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 4px;
+      height: 4px;
+      background: #ef4444;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
     }
-    button.active-vision {
-      border-color: #38bdf8;
-      background: #0369a1;
+    .controls {
+      width: 100%;
+      max-width: 860px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 4px 8px;
     }
-    .btn-primary { background: #16a34a; border-color: #22c55e; }
-    .btn-danger { background: #dc2626; border-color: #ef4444; }
-    .pad {
+    .dpad {
       display: grid;
-      grid-template-columns: repeat(3, 68px);
-      gap: 8px;
-      justify-content: center;
-      margin-top: 8px;
+      grid-template-columns: repeat(3, 56px);
+      gap: 6px;
     }
-    .pad button { height: 54px; font-size: 18px; }
+    .dpad button { height: 50px; padding: 0; font-size: 17px; }
+    .actions { display: flex; flex-direction: column; gap: 8px; width: 130px; }
+    .fire-btn { height: 64px; font-size: 17px; }
+    .loader {
+      width: 42px;
+      height: 42px;
+      border: 4px solid #1e293b;
+      border-top-color: #38bdf8;
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+      margin: 6px auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
-  <script>
-    function setStatusMsg(msg) {
-      const st = document.getElementById("status");
-      if (st) st.textContent = msg;
-    }
-    window.addEventListener("error", (e) => {
-      setStatusMsg("Error JS: " + (e.message || "error en script"));
-    });
-    window.addEventListener("unhandledrejection", (e) => {
-      const reason = e.reason?.message || String(e.reason || "promesa rechazada");
-      setStatusMsg("Error módulo: " + reason);
-    });
-  </script>
+  <!-- 1. CARGANDO -->
+  <section id="screen-splash" class="screen active">
+    <div class="card">
+      <div class="loader"></div>
+      <h1>ARENA 3D</h1>
+      <p id="splashStatus" class="muted">Conectando con servidor...</p>
+    </div>
+  </section>
 
-  <div id="status" class="status">Conectando con juego-servidor-1...</div>
+  <!-- 2. REGISTRO -->
+  <section id="screen-register" class="screen">
+    <div class="card">
+      <h2>Crear perfil</h2>
+      <p class="muted">Entra con tu nombre de jugador para guardar tu cuenta local.</p>
+      <input id="nickInput" placeholder="Tu apodo (ej. Delvis)" maxlength="18" />
+      <button class="btn-primary" onclick="saveProfile()">Continuar</button>
+    </div>
+  </section>
 
-  <div class="bar">
-    <div id="hud">Saldo: $0.00 | Sala: -</div>
-    <input id="roomInput" placeholder="ID sala" size="10" />
-    <button class="btn-primary" onclick="createRoom('1v1')">1v1</button>
-    <button class="btn-primary" onclick="createRoom('4v4')">4v4</button>
-    <button onclick="joinRoom()">Entrar</button>
-  </div>
+  <!-- 3. PERSONAJE -->
+  <section id="screen-character" class="screen">
+    <div class="card">
+      <h2>Elige tu personaje</h2>
+      <p class="muted">Cambia el aspecto del soldado en la arena.</p>
+      <div class="grid-2">
+        <button class="option selected" data-char="ranger" onclick="pickCharacter('ranger')">Ranger Verde</button>
+        <button class="option" data-char="striker" onclick="pickCharacter('striker')">Striker Azul</button>
+        <button class="option" data-char="vanguard" onclick="pickCharacter('vanguard')">Vanguard Ámbar</button>
+        <button class="option" data-char="phantom" onclick="pickCharacter('phantom')">Phantom Oscuro</button>
+      </div>
+      <button class="btn-primary" onclick="goScreen('screen-vision')">Siguiente: Visión</button>
+    </div>
+  </section>
 
-  <div class="bar">
-    <button id="btn-BR" class="active-vision" onclick="setVision('BR')">Visión BR</button>
-    <button id="btn-DECRA" onclick="setVision('DECRA')">Visión Decra</button>
-    <button id="btn-TACTICAL" onclick="setVision('TACTICAL')">Visión Táctica</button>
-    <button onclick="resetCamera()">Centrar cámara</button>
-  </div>
+  <!-- 4. VISIÓN -->
+  <section id="screen-vision" class="screen">
+    <div class="card">
+      <h2>Elige tu visión</h2>
+      <p class="muted">Puedes cambiarla también dentro de la partida.</p>
+      <div class="grid-3">
+        <button class="option selected" data-vis="BR" onclick="pickVision('BR')">BR</button>
+        <button class="option" data-vis="DECRA" onclick="pickVision('DECRA')">Decra</button>
+        <button class="option" data-vis="TACTICAL" onclick="pickVision('TACTICAL')">Táctica</button>
+      </div>
+      <button class="btn-primary" onclick="enterLobby()">Entrar al juego</button>
+    </div>
+  </section>
 
-  <div id="stage">
-    <div id="visionBadge">VISIÓN: BR</div>
-  </div>
+  <!-- 5. JUEGO / LOBBY -->
+  <section id="screen-game" class="screen">
+    <div class="topbar">
+      <div id="hud">Jugador | Saldo: $0.00 | Sala: -</div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <input id="roomInput" placeholder="ID sala" style="width:95px; padding:6px 8px; font-size:12px;" />
+        <button class="mini-btn btn-primary" onclick="createRoom('1v1')">1v1</button>
+        <button class="mini-btn btn-primary" onclick="createRoom('4v4')">4v4</button>
+        <button class="mini-btn" onclick="joinRoom()">Entrar</button>
+        <button class="mini-btn" onclick="cycleVision()">Visión</button>
+        <button class="mini-btn" onclick="goScreen('screen-character')">PJ</button>
+      </div>
+    </div>
 
-  <div class="pad">
-    <div></div>
-    <button id="btn-up">▲</button>
-    <div></div>
-    <button id="btn-left">◀</button>
-    <button class="btn-danger" onclick="shootNearest()">FIRE</button>
-    <button id="btn-right">▶</button>
-    <div></div>
-    <button id="btn-down">▼</button>
-    <div></div>
-  </div>
+    <div id="stage">
+      <div class="crosshair"></div>
+    </div>
+
+    <div class="controls">
+      <div class="dpad">
+        <div></div>
+        <button id="btn-up">▲</button>
+        <div></div>
+        <button id="btn-left">◀</button>
+        <button id="btn-rot" title="Girar">↻</button>
+        <button id="btn-right">▶</button>
+        <div></div>
+        <button id="btn-down">▼</button>
+        <div></div>
+      </div>
+      <div class="actions">
+        <button class="btn-danger fire-btn" onclick="shootNearest()">FIRE</button>
+        <button onclick="resetYaw()">Frente</button>
+      </div>
+    </div>
+  </section>
 
   <script type="module">
     const SERVER_URL = "https://juego-servidor-1.onrender.com";
-    const stage = document.getElementById("stage");
-    const badge = document.getElementById("visionBadge");
-
     const socket = io(SERVER_URL, {
       transports: ["websocket", "polling"],
       reconnection: true,
@@ -154,27 +232,94 @@
     const userId = localStorage.getItem("arena_uid") || ("u_" + Math.random().toString(36).slice(2, 8));
     localStorage.setItem("arena_uid", userId);
 
+    let nick = localStorage.getItem("arena_nick") || "";
+    let selectedChar = localStorage.getItem("arena_char") || "ranger";
+    let selectedVision = localStorage.getItem("arena_vision") || "BR";
+    let profile = { balanceUsd: 0 };
     let currentRoom = null;
     let players = {};
-    let currentVision = "BR";
-    let profile = { balanceUsd: 0 };
+    let cameraYaw = 0;
     let moveInterval = null;
-    let cameraOffset = { x: 0, y: 12.5, z: 14.5 };
+
+    const CHAR_COLORS = {
+      ranger: 0x16a34a,
+      striker: 0x0284c7,
+      vanguard: 0xd97706,
+      phantom: 0x475569
+    };
+
+    function goScreen(id) {
+      document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
+      document.getElementById(id)?.classList.add("active");
+      if (id === "screen-game") resizeRenderer();
+    }
+    window.goScreen = goScreen;
+
+    window.saveProfile = () => {
+      const val = document.getElementById("nickInput").value.trim();
+      if (!val) return alert("Escribe un apodo");
+      nick = val;
+      localStorage.setItem("arena_nick", nick);
+      socket.emit("auth", { userId, nick });
+      goScreen("screen-character");
+    };
+
+    window.pickCharacter = (charId) => {
+      selectedChar = charId;
+      localStorage.setItem("arena_char", charId);
+      document.querySelectorAll("[data-char]").forEach((b) => {
+        b.classList.toggle("selected", b.dataset.char === charId);
+      });
+      rebuildPlayerMeshes();
+    };
+
+    window.pickVision = (vis) => {
+      selectedVision = vis;
+      localStorage.setItem("arena_vision", vis);
+      document.querySelectorAll("[data-vis]").forEach((b) => {
+        b.classList.toggle("selected", b.dataset.vis === vis);
+      });
+      applyVision();
+    };
+
+    window.cycleVision = () => {
+      const order = ["BR", "DECRA", "TACTICAL"];
+      const next = order[(order.indexOf(selectedVision) + 1) % order.length];
+      pickVision(next);
+    };
+
+    window.enterLobby = () => {
+      socket.emit("auth", { userId, nick: nick || "Player" });
+      goScreen("screen-game");
+      applyVision();
+    };
 
     function updateHud() {
-      const roomLabel = currentRoom ? `${currentRoom.id} (${currentRoom.mode})` : "-";
+      const roomTxt = currentRoom ? `${currentRoom.id} (${currentRoom.mode})` : "-";
       document.getElementById("hud").textContent =
-        `Saldo: $${Number(profile.balanceUsd || 0).toFixed(2)} | Sala: ${roomLabel}`;
+        `${nick || "Player"} · ${selectedVision} | $${Number(profile.balanceUsd || 0).toFixed(2)} | Sala: ${roomTxt}`;
     }
 
     socket.on("connect", () => {
-      setStatusMsg("Conectado a juego-servidor-1");
-      socket.emit("auth", { userId, nick: "Player" });
+      document.getElementById("splashStatus").textContent = "Conectado. Preparando perfil...";
+      if (nick) {
+        document.getElementById("nickInput").value = nick;
+        socket.emit("auth", { userId, nick });
+        setTimeout(() => {
+          if (document.getElementById("screen-splash").classList.contains("active")) {
+            pickCharacter(selectedChar);
+            pickVision(selectedVision);
+            goScreen("screen-game");
+            applyVision();
+          }
+        }, 450);
+      } else {
+        setTimeout(() => goScreen("screen-register"), 450);
+      }
     });
     socket.on("connect_error", () => {
-      setStatusMsg("Esperando servidor (puede tardar ~50s en plan Free)...");
+      document.getElementById("splashStatus").textContent = "Despertando servidor en Render...";
     });
-    socket.on("disconnect", () => setStatusMsg("Reconectando..."));
     socket.on("profile", (u) => { profile = u; updateHud(); });
     socket.on("room_state", (r) => {
       currentRoom = r;
@@ -183,385 +328,220 @@
       updateHud();
       syncScene();
     });
-    socket.on("match_start", (info) => {
-      setStatusMsg(`¡Partida iniciada! Modo ${info.mode}`);
-    });
     socket.on("players_sync", (p) => { players = p || {}; syncScene(); });
     socket.on("match_end", (res) => {
-      alert(`Ganó equipo ${res.winningTeam}\nBote: $${res.grossPool}\nComisión 20%: $${res.commission}\nPremio neto: $${res.netPrize}`);
-      if (currentRoom) currentRoom.status = "finished";
+      alert(`Ganó equipo ${res.winningTeam} · Premio neto: $${res.netPrize}`);
     });
     socket.on("error_msg", (m) => alert(m));
 
-    window.createRoom = (mode) => socket.emit("create_room", { mode, vision: currentVision });
+    window.createRoom = (mode) => socket.emit("create_room", { mode, vision: selectedVision });
     window.joinRoom = () => {
       const roomId = document.getElementById("roomInput").value.trim();
       if (!roomId) return alert("Escribe el ID de la sala");
       socket.emit("join_room", { roomId });
     };
+    window.resetYaw = () => { cameraYaw = 0; syncScene(); };
 
     function sendMove(dx, dy) {
       if (!currentRoom) return;
-      socket.emit("move", { roomId: currentRoom.id, dx, dy });
+      const cos = Math.cos(cameraYaw);
+      const sin = Math.sin(cameraYaw);
+      const rx = dx * cos - dy * sin;
+      const ry = dx * sin + dy * cos;
+      socket.emit("move", { roomId: currentRoom.id, dx: rx, dy: ry });
     }
 
-    function bindHoldButton(id, dx, dy) {
+    function bindHold(id, fn) {
       const el = document.getElementById(id);
       const start = (e) => {
         e.preventDefault();
-        if (!currentRoom) return alert("Crea o entra a una sala primero");
-        sendMove(dx, dy);
+        fn();
         clearInterval(moveInterval);
-        moveInterval = setInterval(() => sendMove(dx, dy), 110);
+        moveInterval = setInterval(fn, 110);
       };
-      const stop = () => {
-        clearInterval(moveInterval);
-        moveInterval = null;
-      };
+      const stop = () => { clearInterval(moveInterval); moveInterval = null; };
       el.addEventListener("pointerdown", start);
       ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => el.addEventListener(ev, stop));
     }
 
-    bindHoldButton("btn-up", 0, -1);
-    bindHoldButton("btn-down", 0, 1);
-    bindHoldButton("btn-left", -1, 0);
-    bindHoldButton("btn-right", 1, 0);
+    bindHold("btn-up", () => sendMove(0, -1));
+    bindHold("btn-down", () => sendMove(0, 1));
+    bindHold("btn-left", () => sendMove(-1, 0));
+    bindHold("btn-right", () => sendMove(1, 0));
+    bindHold("btn-rot", () => { cameraYaw += 0.14; syncScene(); });
 
-    window.resetCamera = () => {
-      cameraOffset = { x: 0, y: 12.5, z: 14.5 };
+    // Arrastrar en el escenario para girar cámara TPS
+    const stage = document.getElementById("stage");
+    let dragX = null;
+    stage.addEventListener("pointerdown", (e) => { dragX = e.clientX; });
+    stage.addEventListener("pointermove", (e) => {
+      if (dragX === null) return;
+      cameraYaw -= (e.clientX - dragX) * 0.01;
+      dragX = e.clientX;
       syncScene();
-    };
+    });
+    ["pointerup", "pointercancel"].forEach((ev) => stage.addEventListener(ev, () => { dragX = null; }));
 
-    let THREE = null;
-    let scene, camera, renderer, dirLight, floorMat, roadMat, crownMat, zoneRing;
+    // Three.js
+    let THREE, scene, camera, renderer, dirLight, floorMat, roadMat, crownMat;
     const playerMeshes = new Map();
     let syncScene = () => {};
+    let applyVision = () => {};
+    let rebuildPlayerMeshes = () => {};
+    let resizeRenderer = () => {};
 
-    async function loadThree() {
-      const urls = [
-        "https://unpkg.com/three@0.169.0/build/three.module.js",
-        "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
-      ];
-      for (const url of urls) {
-        try {
-          return await import(url);
-        } catch (_) {}
-      }
-      throw new Error("No se pudo cargar Three.js desde CDN");
+    const urls = [
+      "https://unpkg.com/three@0.169.0/build/three.module.js",
+      "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
+    ];
+    for (const u of urls) {
+      try { THREE = await import(u); break; } catch (_) {}
     }
 
-    function mapCoords(x, y) {
-      return {
-        wx: ((Number(x) || 400) / 800 - 0.5) * 36,
-        wz: ((Number(y) || 260) / 520 - 0.5) * 24
-      };
-    }
-
-    function buildFreeFireLikeMap() {
-      const mapGroup = new THREE.Group();
-
-      roadMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.95 });
-      const roadNS = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 30), roadMat);
-      roadNS.rotation.x = -Math.PI / 2;
-      roadNS.position.y = 0.03;
-      roadNS.receiveShadow = true;
-
-      const roadEW = new THREE.Mesh(new THREE.PlaneGeometry(42, 4.2), roadMat);
-      roadEW.rotation.x = -Math.PI / 2;
-      roadEW.position.y = 0.035;
-      roadEW.receiveShadow = true;
-      mapGroup.add(roadNS, roadEW);
-
-      const wallMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.8 });
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.65 });
-      const houses = [
-        [-11, -7, 5, 3.2, 4.5],
-        [11, -7, 5.5, 3.4, 4.5],
-        [-11, 7, 5, 3.2, 4.5],
-        [11, 7, 4.8, 3.0, 4.2]
-      ];
-      houses.forEach(([x, z, w, h, d]) => {
-        const house = new THREE.Group();
-        const walls = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
-        walls.position.y = h / 2;
-        walls.castShadow = true;
-        walls.receiveShadow = true;
-
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.72, 1.8, 4), roofMat);
-        roof.position.y = h + 0.9;
-        roof.rotation.y = Math.PI / 4;
-        roof.castShadow = true;
-
-        house.add(walls, roof);
-        house.position.set(x, 0, z);
-        mapGroup.add(house);
-      });
-
-      const treeCoords = [
-        [-17, -11], [-15, 2], [-17, 11], [16, -11], [17, 1], [15, 11],
-        [-5, -11], [6, -11], [-6, 11], [5, 11], [-3, -3], [4, 4]
-      ];
-      const trunkGeo = new THREE.CylinderGeometry(0.22, 0.32, 1.6, 6);
-      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
-      const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCoords.length);
-
-      const crownGeo = new THREE.ConeGeometry(1.45, 3.2, 7);
-      crownMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8 });
-      const crowns = new THREE.InstancedMesh(crownGeo, crownMat, treeCoords.length);
-
-      const dummy = new THREE.Object3D();
-      treeCoords.forEach(([x, z], i) => {
-        dummy.position.set(x, 0.8, z);
-        dummy.rotation.set(0, i * 0.7, 0);
-        dummy.updateMatrix();
-        trunks.setMatrixAt(i, dummy.matrix);
-
-        dummy.position.set(x, 2.9, z);
-        dummy.updateMatrix();
-        crowns.setMatrixAt(i, dummy.matrix);
-      });
-      trunks.castShadow = true;
-      crowns.castShadow = true;
-      mapGroup.add(trunks, crowns);
-
-      scene.add(mapGroup);
-    }
-
-    function createSoldierMesh(team, isMe) {
-      const group = new THREE.Group();
-      const bodyColor = team === "A" ? 0x16a34a : 0xdc2626;
-
-      const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
-      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.9, 0.35), legMat);
-      legL.position.set(-0.22, 0.45, 0);
-      const legR = legL.clone();
-      legR.position.x = 0.22;
-      group.add(legL, legR);
-
-      const torso = new THREE.Mesh(
-        new THREE.BoxGeometry(0.95, 1.15, 0.55),
-        new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.45 })
-      );
-      torso.position.y = 1.45;
-      torso.castShadow = true;
-      group.add(torso);
-
-      const head = new THREE.Mesh(
-        new THREE.SphereGeometry(0.34, 16, 16),
-        new THREE.MeshStandardMaterial({ color: 0xf1c27d })
-      );
-      head.position.y = 2.32;
-      const helmet = new THREE.Mesh(
-        new THREE.SphereGeometry(0.37, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.6),
-        new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.35, roughness: 0.4 })
-      );
-      helmet.position.y = 2.36;
-      group.add(head, helmet);
-
-      const gun = new THREE.Mesh(
-        new THREE.BoxGeometry(0.16, 0.2, 1.15),
-        new THREE.MeshStandardMaterial({ color: 0x090d16, metalness: 0.7, roughness: 0.3 })
-      );
-      gun.position.set(0.42, 1.55, 0.55);
-      group.add(gun);
-
-      const hpBg = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.2, 0.16),
-        new THREE.MeshBasicMaterial({ color: 0x0f172a, side: THREE.DoubleSide })
-      );
-      hpBg.position.set(0, 3.0, 0);
-      const hpFill = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.14, 0.11),
-        new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide })
-      );
-      hpFill.position.set(0, 3.0, 0.02);
-      group.add(hpBg, hpFill);
-      group.userData.hpFill = hpFill;
-
-      if (isMe) {
-        const ring = new THREE.Mesh(
-          new THREE.RingGeometry(0.85, 1.05, 32),
-          new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
-        );
-        ring.rotation.x = -Math.PI / 2;
-        ring.position.y = 0.08;
-        group.add(ring);
-      }
-      return group;
-    }
-
-    function spawnTracer(fromPos, toPos) {
-      if (!THREE || !scene) return;
-      const points = [
-        new THREE.Vector3(fromPos.wx, 1.6, fromPos.wz),
-        new THREE.Vector3(toPos.wx, 1.6, toPos.wz)
-      ];
-      const line = new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints(points),
-        new THREE.LineBasicMaterial({ color: 0xfde047 })
-      );
-      scene.add(line);
-      setTimeout(() => scene.remove(line), 140);
-    }
-
-    window.shootNearest = () => {
-      if (!currentRoom) return alert("Crea o entra a una sala primero");
-      const me = players[userId];
-      const target = Object.values(players).find((p) => p.id !== userId && p.alive);
-      if (!target) return alert("No hay objetivos vivos");
-      if (me) {
-        const a = mapCoords(me.x, me.y);
-        const b = mapCoords(target.x, target.y);
-        const mesh = playerMeshes.get(userId);
-        if (mesh) mesh.rotation.y = Math.atan2(b.wx - a.wx, b.wz - a.wz);
-        spawnTracer(a, b);
-      }
-      socket.emit("shoot", { roomId: currentRoom.id, targetId: target.id });
-    };
-
-    window.setVision = (mode) => {
-      currentVision = mode;
-      badge.textContent = `VISIÓN: ${mode}`;
-      ["BR", "DECRA", "TACTICAL"].forEach((m) => {
-        document.getElementById(`btn-${m}`)?.classList.toggle("active-vision", m === mode);
-      });
-      if (!scene || !dirLight || !floorMat || !zoneRing) return;
-
-      if (mode === "DECRA") {
-        scene.background.setHex(0x220c33);
-        scene.fog.color.setHex(0x220c33);
-        scene.fog.density = 0.022;
-        dirLight.color.setHex(0xf472b6);
-        floorMat.color.setHex(0x3b1854);
-        if (roadMat) roadMat.color.setHex(0x581c87);
-        if (crownMat) crownMat.color.setHex(0xc026d3);
-        zoneRing.material.color.setHex(0xe879f9);
-      } else if (mode === "TACTICAL") {
-        scene.background.setHex(0x071d14);
-        scene.fog.color.setHex(0x071d14);
-        scene.fog.density = 0.016;
-        dirLight.color.setHex(0x4ade80);
-        floorMat.color.setHex(0x133827);
-        if (roadMat) roadMat.color.setHex(0x14532d);
-        if (crownMat) crownMat.color.setHex(0x22c55e);
-        zoneRing.material.color.setHex(0x22c55e);
-      } else {
-        scene.background.setHex(0x38bdf8);
-        scene.fog.color.setHex(0x7dd3fc);
-        scene.fog.density = 0.011;
-        dirLight.color.setHex(0xfff4d6);
-        floorMat.color.setHex(0x4d7c0f);
-        if (roadMat) roadMat.color.setHex(0x334155);
-        if (crownMat) crownMat.color.setHex(0x15803d);
-        zoneRing.material.color.setHex(0x38bdf8);
-      }
-    };
-
-    try {
-      THREE = await loadThree();
+    if (THREE) {
       scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x38bdf8);
-      scene.fog = new THREE.FogExp2(0x7dd3fc, 0.011);
-
-      const w = stage.clientWidth || 640;
-      const h = stage.clientHeight || 400;
-      camera = new THREE.PerspectiveCamera(55, w / h, 0.1, 200);
-      camera.position.set(0, 16, 20);
-
+      camera = new THREE.PerspectiveCamera(60, 16 / 10, 0.1, 220);
       renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setSize(w, h);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.shadowMap.enabled = true;
-      const oldCanvas = stage.querySelector("canvas");
-      if (oldCanvas) oldCanvas.remove();
       stage.appendChild(renderer.domElement);
 
-      scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+      scene.add(new THREE.AmbientLight(0xffffff, 0.7));
       dirLight = new THREE.DirectionalLight(0xfff4d6, 1.35);
-      dirLight.position.set(14, 24, 12);
+      dirLight.position.set(16, 28, 14);
       dirLight.castShadow = true;
       scene.add(dirLight);
 
       floorMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.9 });
-      const floor = new THREE.Mesh(new THREE.PlaneGeometry(42, 30), floorMat);
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(110, 90), floorMat);
       floor.rotation.x = -Math.PI / 2;
       floor.receiveShadow = true;
       scene.add(floor);
 
-      zoneRing = new THREE.Mesh(
-        new THREE.RingGeometry(11.6, 12, 64),
-        new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.75 })
-      );
-      zoneRing.rotation.x = -Math.PI / 2;
-      zoneRing.position.y = 0.05;
-      scene.add(zoneRing);
+      roadMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.95 });
+      const roadNS = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 40), roadMat);
+      roadNS.rotation.x = -Math.PI / 2; roadNS.position.y = 0.03;
+      const roadEW = new THREE.Mesh(new THREE.PlaneGeometry(54, 4.6), roadMat);
+      roadEW.rotation.x = -Math.PI / 2; roadEW.position.y = 0.035;
+      scene.add(roadNS, roadEW);
 
-      buildFreeFireLikeMap();
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.8 });
+      const roofMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.65 });
+      [[-13, -9, 6, 3.5, 5], [13, -9, 6, 3.5, 5], [-13, 9, 6, 3.5, 5], [13, 9, 6, 3.5, 5]].forEach(([x, z, w, h, d]) => {
+        const house = new THREE.Group();
+        const walls = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+        walls.position.y = h / 2; walls.castShadow = true; walls.receiveShadow = true;
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.72, 2.1, 4), roofMat);
+        roof.position.y = h + 1.05; roof.rotation.y = Math.PI / 4; roof.castShadow = true;
+        house.add(walls, roof); house.position.set(x, 0, z);
+        scene.add(house);
+      });
+
+      const treeCoords = [[-20, -13], [-19, 2], [-20, 14], [20, -13], [21, 1], [19, 14], [-6, -14], [7, -14], [-6, 14], [7, 14]];
+      const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.24, 0.36, 1.8, 6), new THREE.MeshStandardMaterial({ color: 0x5c4033 }), treeCoords.length);
+      crownMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8 });
+      const crowns = new THREE.InstancedMesh(new THREE.ConeGeometry(1.6, 3.6, 7), crownMat, treeCoords.length);
+      const dummy = new THREE.Object3D();
+      treeCoords.forEach(([x, z], i) => {
+        dummy.position.set(x, 0.9, z); dummy.updateMatrix(); trunks.setMatrixAt(i, dummy.matrix);
+        dummy.position.set(x, 3.2, z); dummy.updateMatrix(); crowns.setMatrixAt(i, dummy.matrix);
+      });
+      scene.add(trunks, crowns);
+
+      applyVision = () => {
+        if (!scene) return;
+        if (selectedVision === "DECRA") {
+          scene.background = new THREE.Color(0x220c33);
+          scene.fog = new THREE.FogExp2(0x220c33, 0.02);
+          floorMat.color.setHex(0x3b1854); roadMat.color.setHex(0x581c87); crownMat.color.setHex(0xc026d3);
+        } else if (selectedVision === "TACTICAL") {
+          scene.background = new THREE.Color(0x071d14);
+          scene.fog = new THREE.FogExp2(0x071d14, 0.015);
+          floorMat.color.setHex(0x133827); roadMat.color.setHex(0x14532d); crownMat.color.setHex(0x22c55e);
+        } else {
+          scene.background = new THREE.Color(0x38bdf8);
+          scene.fog = new THREE.FogExp2(0x7dd3fc, 0.012);
+          floorMat.color.setHex(0x4d7c0f); roadMat.color.setHex(0x334155); crownMat.color.setHex(0x15803d);
+        }
+        updateHud();
+      };
+
+      function createSoldier(team, isMe) {
+        const g = new THREE.Group();
+        const color = isMe ? (CHAR_COLORS[selectedChar] || 0x16a34a) : (team === "A" ? 0x22c55e : 0xef4444);
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.2, 0.55), new THREE.MeshStandardMaterial({ color }));
+        torso.position.y = 1.45; torso.castShadow = true;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 16), new THREE.MeshStandardMaterial({ color: 0xf1c27d }));
+        head.position.y = 2.35;
+        const gun = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.2, 1.2), new THREE.MeshStandardMaterial({ color: 0x090d16 }));
+        gun.position.set(0.45, 1.55, 0.55);
+        g.add(torso, head, gun);
+        return g;
+      }
+
+      rebuildPlayerMeshes = () => {
+        for (const [, m] of playerMeshes.entries()) scene.remove(m);
+        playerMeshes.clear();
+        syncScene();
+      };
+
+      const mapCoords = (x, y) => ({
+        wx: ((Number(x) || 400) / 800 - 0.5) * 44,
+        wz: ((Number(y) || 260) / 520 - 0.5) * 32
+      });
 
       syncScene = () => {
         const ids = Object.keys(players);
         for (const [id, mesh] of playerMeshes.entries()) {
-          if (!players[id]) {
-            scene.remove(mesh);
-            playerMeshes.delete(id);
-          }
+          if (!players[id]) { scene.remove(mesh); playerMeshes.delete(id); }
         }
-        let myWorld = null;
+        let mePos = null;
         for (const id of ids) {
           const p = players[id];
-          const isMe = id === userId;
           let mesh = playerMeshes.get(id);
           if (!mesh) {
-            mesh = createSoldierMesh(p.team, isMe);
+            mesh = createSoldier(p.team, id === userId);
             scene.add(mesh);
             playerMeshes.set(id, mesh);
           }
           const { wx, wz } = mapCoords(p.x, p.y);
-          const prev = mesh.userData.lastPos;
-          if (prev && (prev.x !== wx || prev.z !== wz)) {
-            mesh.rotation.y = Math.atan2(wx - prev.x, wz - prev.z);
-          }
-          mesh.userData.lastPos = { x: wx, z: wz };
-
           mesh.position.set(wx, p.alive ? 0 : -0.6, wz);
-          mesh.rotation.z = p.alive ? 0 : Math.PI / 2.2;
-
-          const hpFill = mesh.userData.hpFill;
-          if (hpFill) {
-            const ratio = Math.max(0.01, (Number(p.hp) || 0) / 100);
-            hpFill.scale.x = ratio;
-            hpFill.material.color.setHex(ratio > 0.5 ? 0x22c55e : ratio > 0.25 ? 0xfacc15 : 0xef4444);
-            hpFill.lookAt(camera.position);
-          }
-          if (isMe) myWorld = { wx, wz };
+          if (id === userId) mePos = { wx, wz };
         }
-        if (myWorld) {
-          camera.position.lerp(
-            new THREE.Vector3(myWorld.wx + cameraOffset.x, cameraOffset.y, myWorld.wz + cameraOffset.z),
-            0.15
-          );
-          camera.lookAt(myWorld.wx, 1.2, myWorld.wz);
+
+        // Cámara TPS detrás del hombro
+        if (mePos) {
+          const dist = 8.5;
+          const cx = mePos.wx + Math.sin(cameraYaw) * dist;
+          const cz = mePos.wz + Math.cos(cameraYaw) * dist;
+          camera.position.lerp(new THREE.Vector3(cx, 4.3, cz), 0.22);
+          camera.lookAt(mePos.wx - Math.sin(cameraYaw) * 4, 1.8, mePos.wz - Math.cos(cameraYaw) * 4);
         } else {
-          camera.lookAt(0, 0, 0);
+          camera.position.set(0, 6.5, 14);
+          camera.lookAt(0, 1.5, 0);
         }
       };
 
-      window.addEventListener("resize", () => {
-        const nw = stage.clientWidth || 640;
-        const nh = stage.clientHeight || 400;
-        camera.aspect = nw / nh;
-        camera.updateProjectionMatrix();
-        renderer.setSize(nw, nh);
-      });
+      window.shootNearest = () => {
+        if (!currentRoom) return alert("Crea o entra a una sala primero");
+        const target = Object.values(players).find((p) => p.id !== userId && p.alive);
+        if (!target) return alert("No hay objetivos vivos");
+        socket.emit("shoot", { roomId: currentRoom.id, targetId: target.id });
+      };
 
-      function animate() {
-        requestAnimationFrame(animate);
+      resizeRenderer = () => {
+        const w = stage.clientWidth || 640;
+        const h = stage.clientHeight || 400;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      };
+      window.addEventListener("resize", resizeRenderer);
+
+      (function loop() {
+        requestAnimationFrame(loop);
         renderer.render(scene, camera);
-      }
-      animate();
-    } catch (err) {
-      stage.textContent = "WebGL / 3D no disponible en este navegador: " + err.message;
-      setStatusMsg("Aviso: " + err.message);
+      })();
     }
   </script>
 </body>
